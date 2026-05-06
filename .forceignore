@@ -10,3 +10,9 @@ package.xml
 
 # LWC Jest
 **/__tests__/**
+
+# Profiles
+**/*.profile-meta.xml
+
+# AppMenus
+**/*.appMenu-meta.xml
