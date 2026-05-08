@@ -1,6 +1,35 @@
 <template>
-    <lightning-button
-        label="Trigger CPU Limit Error"
-        onclick={handleTrigger}
-    ></lightning-button>
+    <div class="slds-m-bottom_small">
+        <lightning-button
+            label="Trigger CPU Limit Error"
+            onclick={handleTrigger}
+        ></lightning-button>
+        <lightning-button
+            label="Download Log"
+            onclick={handleDownloadLog}
+            class="slds-m-left_x-small"
+        ></lightning-button>
+        <lightning-button
+            label="Analyze Log"
+            variant="brand"
+            onclick={handleAnalyzeLog}
+            disabled={isAnalyzing}
+            class="slds-m-left_x-small"
+        ></lightning-button>
+    </div>
+
+    <template lwc:if={isAnalyzing}>
+        <div class="slds-m-top_small">
+            <lightning-spinner alternative-text="Analyzing log..." size="small"></lightning-spinner>
+            <span class="slds-m-left_small">Analyzing log with llama3.3...</span>
+        </div>
+    </template>
+
+    <template lwc:if={analysisResult}>
+        <div class="slds-m-top_medium">
+            <lightning-card title="Log Analysis" icon-name="utility:einstein">
+                <div class="slds-m-around_medium slds-text-body_regular" style="white-space: pre-wrap;">{analysisResult}</div>
+            </lightning-card>
+        </div>
+    </template>
 </template>

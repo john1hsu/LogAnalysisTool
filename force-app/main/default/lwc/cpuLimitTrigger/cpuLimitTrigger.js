@@ -1,14 +1,106 @@
-import { LightningElement } from 'lwc';
+import { LightningElement, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import triggerCpuLimitExceeded from '@salesforce/apex/CpuLimitExceededGenerator.triggerCpuLimitExceeded';
+import getLatestCpuLimitLog from '@salesforce/apex/CpuLimitExceededGenerator.getLatestCpuLimitLog';
+
+const OLLAMA_ENDPOINT = 'http://localhost:11435/api/generate';
+const OLLAMA_MODEL = 'llama3.2:3b';
 
 export default class CpuLimitTrigger extends LightningElement {
+    @track analysisResult;
+    @track isAnalyzing = false;
     handleTrigger() {
         triggerCpuLimitExceeded()
             .catch((error) => {
                 this.dispatchEvent(
                     new ShowToastEvent({
                         title: 'Apex Error',
+                        message: error.body.message,
+                        variant: 'error'
+                    })
+                );
+            });
+    }
+
+    handleAnalyzeLog() {
+        this.isAnalyzing = true;
+        this.analysisResult = null;
+
+        getLatestCpuLimitLog()
+            .then((result) => {
+                const prompt =
+                    'You are a Salesforce expert. Analyze the following Apex log and explain the CPU limit error and its root cause in clear, concise language:\n\n' +
+                    result.logBody;
+
+                return fetch(OLLAMA_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model: OLLAMA_MODEL,
+                        prompt: prompt,
+                        stream: false
+                    })
+                }).catch((fetchError) => {
+                    throw new Error(
+                        `Network error connecting to Ollama at ${OLLAMA_ENDPOINT}: ${fetchError.message}. ` +
+                        `Ensure Ollama is running with CORS enabled: OLLAMA_ORIGINS="${window.location.origin}" ollama serve`
+                    );
+                });
+            })
+            .then((response) => {
+                if (!response.ok) {
+                    return response.text().then((body) => {
+                        throw new Error(`Ollama returned HTTP ${response.status}: ${body}`);
+                    });
+                }
+                return response.json();
+            })
+            .then((data) => {
+                this.analysisResult = data.response;
+            })
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Analysis Failed',
+                        message: error.body ? error.body.message : error.message,
+                        variant: 'error'
+                    })
+                );
+            })
+            .finally(() => {
+                this.isAnalyzing = false;
+            });
+    }
+
+    handleDownloadLog() {
+        getLatestCpuLimitLog()
+            .then((result) => {
+                const markdown = [
+                    '# Apex CPU Limit Log',
+                    '',
+                    `**Log ID:** ${result.logId}`,
+                    `**User:** ${result.logUser}`,
+                    `**Timestamp:** ${result.logDate}`,
+                    '',
+                    '```',
+                    result.logBody,
+                    '```'
+                ].join('\n');
+
+                const blob = new Blob([markdown], { type: 'text/markdown' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'apex-cpu-limit-log.md';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            })
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Download Failed',
                         message: error.body.message,
                         variant: 'error'
                     })

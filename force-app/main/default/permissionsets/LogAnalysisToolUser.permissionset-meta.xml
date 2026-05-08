@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Grants access to view the Log Analysis Tool App and its tabs</description>
+    <label>Log Analysis Tool User</label>
+    <applicationVisibilities>
+        <application>Log_Analysis_Tool_App</application>
+        <visible>true</visible>
+    </applicationVisibilities>
+    <tabSettings>
+        <tab>Log_Analysis_Tool_Setup_Page</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+</PermissionSet>
