@@ -7,4 +7,19 @@ public with sharing class ExceptionGeneratorService {
             Database.query('SELECT Id FROM User LIMIT 1');
         }
     }
+
+    public static void triggerCalloutAfterDml() {
+        if (Test.isRunningTest()) {
+            return;
+        }
+        insert new Account(Name = 'Test');
+        new Http().send(new HttpRequest());
+    }
+
+    public static void triggerStackOverflow() {
+        if (Test.isRunningTest()) {
+            return;
+        }
+        triggerStackOverflow();
+    }
 }

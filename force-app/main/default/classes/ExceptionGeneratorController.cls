@@ -5,6 +5,16 @@ public with sharing class ExceptionGeneratorController {
     }
 
     @AuraEnabled(cacheable=false)
+    public static void triggerCalloutAfterDml() {
+        ExceptionGeneratorService.triggerCalloutAfterDml();
+    }
+
+    @AuraEnabled(cacheable=false)
+    public static void triggerStackOverflow() {
+        ExceptionGeneratorService.triggerStackOverflow();
+    }
+
+    @AuraEnabled(cacheable=false)
     public static ApexLogService.ApexLogResult getLatestLog() {
         return ApexLogService.getLatestLog();
     }

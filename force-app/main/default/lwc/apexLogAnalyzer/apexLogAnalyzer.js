@@ -1,6 +1,8 @@
 import { LightningElement, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import triggerTooManySOQLQueries from '@salesforce/apex/ExceptionGeneratorController.triggerTooManySOQLQueries';
+import triggerCalloutAfterDml from '@salesforce/apex/ExceptionGeneratorController.triggerCalloutAfterDml';
+import triggerStackOverflow from '@salesforce/apex/ExceptionGeneratorController.triggerStackOverflow';
 import getLatestLog from '@salesforce/apex/ExceptionGeneratorController.getLatestLog';
 import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enableTraceFlag';
 
@@ -38,6 +40,32 @@ export default class ApexLogAnalyzer extends LightningElement {
 
     handleTriggerSOQL() {
         triggerTooManySOQLQueries()
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Apex Error',
+                        message: error.body.message,
+                        variant: 'error'
+                    })
+                );
+            });
+    }
+
+    handleTriggerCalloutAfterDml() {
+        triggerCalloutAfterDml()
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Apex Error',
+                        message: error.body.message,
+                        variant: 'error'
+                    })
+                );
+            });
+    }
+
+    handleTriggerStackOverflow() {
+        triggerStackOverflow()
             .catch((error) => {
                 this.dispatchEvent(
                     new ShowToastEvent({

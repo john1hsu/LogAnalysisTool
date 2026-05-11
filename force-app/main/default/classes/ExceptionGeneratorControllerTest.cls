@@ -36,6 +36,20 @@ private class ExceptionGeneratorControllerTest {
     }
 
     @IsTest
+    static void triggerCalloutAfterDml_returnsInTestContext() {
+        Test.startTest();
+        ExceptionGeneratorController.triggerCalloutAfterDml();
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void triggerStackOverflow_returnsInTestContext() {
+        Test.startTest();
+        ExceptionGeneratorController.triggerStackOverflow();
+        Test.stopTest();
+    }
+
+    @IsTest
     static void enableTraceFlag_delegatesToService() {
         Test.setMock(HttpCalloutMock.class, new MockTraceFlagCallout());
         Test.startTest();
