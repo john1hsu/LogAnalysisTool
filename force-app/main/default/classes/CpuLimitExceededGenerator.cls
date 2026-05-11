@@ -18,6 +18,16 @@ public with sharing class CpuLimitExceededGenerator {
     }
 
     @AuraEnabled(cacheable=false)
+    public static void triggerTooManySOQLQueries() {
+        if (Test.isRunningTest()) {
+            return;
+        }
+        for (Integer i = 0; i < 101; i++) {
+            Database.query('SELECT Id FROM User LIMIT 1');
+        }
+    }
+
+    @AuraEnabled(cacheable=false)
     public static ApexLogResult getLatestCpuLimitLog() {
         List<ApexLog> logs = [
             SELECT Id, LogUser.Name, LastModifiedDate, LogLength

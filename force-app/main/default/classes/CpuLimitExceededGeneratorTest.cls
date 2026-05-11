@@ -17,6 +17,13 @@ private class CpuLimitExceededGeneratorTest {
     }
 
     @IsTest
+    static void triggerTooManySOQLQueries_returnsInTestContext() {
+        Test.startTest();
+        CpuLimitExceededGenerator.triggerTooManySOQLQueries();
+        Test.stopTest();
+    }
+
+    @IsTest
     static void getLatestCpuLimitLog_noLogs_throwsAuraHandledException() {
         Test.startTest();
         try {

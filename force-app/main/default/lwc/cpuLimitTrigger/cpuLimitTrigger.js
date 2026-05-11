@@ -1,7 +1,9 @@
 import { LightningElement, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import triggerCpuLimitExceeded from '@salesforce/apex/CpuLimitExceededGenerator.triggerCpuLimitExceeded';
-import getLatestCpuLimitLog from '@salesforce/apex/CpuLimitExceededGenerator.getLatestCpuLimitLog';
+import triggerCpuLimitExceeded from '@salesforce/apex/ExceptionGeneratorController.triggerCpuLimitExceeded';
+import triggerTooManySOQLQueries from '@salesforce/apex/ExceptionGeneratorController.triggerTooManySOQLQueries';
+import getLatestLog from '@salesforce/apex/ExceptionGeneratorController.getLatestLog';
+import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enableTraceFlag';
 
 const OLLAMA_ENDPOINT = 'http://localhost:11435/api/generate';
 const OLLAMA_MODEL = 'llama3.2:3b';
@@ -9,8 +11,43 @@ const OLLAMA_MODEL = 'llama3.2:3b';
 export default class CpuLimitTrigger extends LightningElement {
     @track analysisResult;
     @track isAnalyzing = false;
+    handleEnableTrace() {
+        enableTraceFlag()
+            .then(() => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Trace Enabled',
+                        message: 'Debug trace flag set for 30 minutes. You can now trigger errors and retrieve logs.',
+                        variant: 'success'
+                    })
+                );
+            })
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Enable Trace Failed',
+                        message: error.body ? error.body.message : error.message,
+                        variant: 'error'
+                    })
+                );
+            });
+    }
+
     handleTrigger() {
         triggerCpuLimitExceeded()
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Apex Error',
+                        message: error.body.message,
+                        variant: 'error'
+                    })
+                );
+            });
+    }
+
+    handleTriggerSOQL() {
+        triggerTooManySOQLQueries()
             .catch((error) => {
                 this.dispatchEvent(
                     new ShowToastEvent({
@@ -26,7 +63,7 @@ export default class CpuLimitTrigger extends LightningElement {
         this.isAnalyzing = true;
         this.analysisResult = null;
 
-        getLatestCpuLimitLog()
+        getLatestLog()
             .then((result) => {
                 const prompt =
                     'You are a Salesforce expert. Analyze the following Apex log and explain the CPU limit error and its root cause in clear, concise language:\n\n' +
@@ -73,7 +110,7 @@ export default class CpuLimitTrigger extends LightningElement {
     }
 
     handleDownloadLog() {
-        getLatestCpuLimitLog()
+        getLatestLog()
             .then((result) => {
                 const markdown = [
                     '# Apex CPU Limit Log',
