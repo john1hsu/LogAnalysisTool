@@ -21,18 +21,53 @@
             class="slds-m-left_x-small"
         ></lightning-button>
         <lightning-button
-            label="Download Log"
-            onclick={handleDownloadLog}
-            class="slds-m-left_x-small"
-        ></lightning-button>
-        <lightning-button
-            label="Analyze Log"
-            variant="brand"
-            onclick={handleAnalyzeLog}
-            disabled={isAnalyzing}
+            label="Load Recent Logs"
+            variant="neutral"
+            onclick={handleLoadLogs}
+            disabled={isLoadingLogs}
             class="slds-m-left_x-small"
         ></lightning-button>
     </div>
+
+    <template lwc:if={isLoadingLogs}>
+        <div class="slds-m-top_small">
+            <lightning-spinner alternative-text="Loading logs..." size="small"></lightning-spinner>
+            <span class="slds-m-left_small">Loading recent logs...</span>
+        </div>
+    </template>
+
+    <template lwc:if={recentLogs}>
+        <div class="slds-m-top_medium">
+            <lightning-card title="Recent Logs" icon-name="utility:record_lookup">
+                <div class="slds-m-around_medium">
+                    <template for:each={recentLogs} for:item="log">
+                        <div key={log.logId} class="slds-grid slds-gutters slds-grid_vertical-align-center slds-m-bottom_x-small">
+                            <div class="slds-col">
+                                <span class="slds-text-body_regular">{log.operation}</span>
+                                <span class="slds-text-color_weak slds-m-left_x-small">{log.formattedDate}</span>
+                                <span class="slds-text-color_weak slds-m-left_x-small">({log.sizeKb} KB)</span>
+                            </div>
+                            <div class="slds-col slds-grow-none">
+                                <lightning-button
+                                    label="Download"
+                                    data-log-id={log.logId}
+                                    onclick={handleDownloadLog}
+                                ></lightning-button>
+                                <lightning-button
+                                    label="Analyze"
+                                    variant="brand"
+                                    data-log-id={log.logId}
+                                    onclick={handleAnalyzeLog}
+                                    disabled={isAnalyzing}
+                                    class="slds-m-left_x-small"
+                                ></lightning-button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </lightning-card>
+        </div>
+    </template>
 
     <template lwc:if={isAnalyzing}>
         <div class="slds-m-top_small">

@@ -20,6 +20,16 @@ public with sharing class ExceptionGeneratorController {
     }
 
     @AuraEnabled(cacheable=false)
+    public static List<ApexLogService.ApexLogSummary> getRecentLogs() {
+        return ApexLogService.getRecentLogs();
+    }
+
+    @AuraEnabled(cacheable=false)
+    public static ApexLogService.ApexLogResult getLogById(String logId) {
+        return ApexLogService.getLogById(logId);
+    }
+
+    @AuraEnabled(cacheable=false)
     public static void enableTraceFlag() {
         TraceFlagService.enableTraceFlag();
     }

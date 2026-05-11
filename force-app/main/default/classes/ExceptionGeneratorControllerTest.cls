@@ -68,4 +68,28 @@ private class ExceptionGeneratorControllerTest {
         }
         Test.stopTest();
     }
+
+    @IsTest
+    static void getRecentLogs_noLogs_throwsAuraHandledException() {
+        Test.startTest();
+        try {
+            ExceptionGeneratorController.getRecentLogs();
+            Assert.fail('Expected AuraHandledException');
+        } catch (AuraHandledException e) {
+            Assert.isNotNull(e.getMessage(), 'Expected exception message');
+        }
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void getLogById_notFound_throwsAuraHandledException() {
+        Test.startTest();
+        try {
+            ExceptionGeneratorController.getLogById('000000000000000AAA');
+            Assert.fail('Expected AuraHandledException');
+        } catch (AuraHandledException e) {
+            Assert.isNotNull(e.getMessage(), 'Expected exception message');
+        }
+        Test.stopTest();
+    }
 }

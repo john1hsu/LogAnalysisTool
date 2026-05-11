@@ -3,7 +3,8 @@ import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import triggerTooManySOQLQueries from '@salesforce/apex/ExceptionGeneratorController.triggerTooManySOQLQueries';
 import triggerCalloutAfterDml from '@salesforce/apex/ExceptionGeneratorController.triggerCalloutAfterDml';
 import triggerStackOverflow from '@salesforce/apex/ExceptionGeneratorController.triggerStackOverflow';
-import getLatestLog from '@salesforce/apex/ExceptionGeneratorController.getLatestLog';
+import getRecentLogs from '@salesforce/apex/ExceptionGeneratorController.getRecentLogs';
+import getLogById from '@salesforce/apex/ExceptionGeneratorController.getLogById';
 import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enableTraceFlag';
 
 const OLLAMA_ENDPOINT = 'http://localhost:11435/api/generate';
@@ -12,10 +13,13 @@ const OLLAMA_MODEL = 'llama3.2:3b';
 export default class ApexLogAnalyzer extends LightningElement {
     @track analysisResult;
     @track isAnalyzing = false;
+    @track isLoadingLogs = false;
+    @track recentLogs;
 
     get ollamaModel() {
         return OLLAMA_MODEL;
     }
+
     handleEnableTrace() {
         enableTraceFlag()
             .then(() => {
@@ -77,21 +81,65 @@ export default class ApexLogAnalyzer extends LightningElement {
             });
     }
 
-    handleAnalyzeLog() {
+    handleLoadLogs() {
+        this.isLoadingLogs = true;
+        this.recentLogs = null;
+        this.analysisResult = null;
+
+        getRecentLogs()
+            .then((logs) => {
+                this.recentLogs = logs.map((log) => ({
+                    ...log,
+                    formattedDate: new Date(log.logDate).toLocaleString(),
+                    sizeKb: Math.round(log.logLength / 1024)
+                }));
+            })
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Load Logs Failed',
+                        message: error.body ? error.body.message : error.message,
+                        variant: 'error'
+                    })
+                );
+            })
+            .finally(() => {
+                this.isLoadingLogs = false;
+            });
+    }
+
+    extractErrorLines(logBody) {
+        const ERROR_PATTERN = /exception|error|fatal|limit_usage|failed|caused by/i;
+        return logBody
+            .split('\n')
+            .filter((line) => ERROR_PATTERN.test(line))
+            .join('\n');
+    }
+
+    handleAnalyzeLog(event) {
+        const logId = event.target.dataset.logId;
         this.isAnalyzing = true;
         this.analysisResult = null;
 
-        getLatestLog()
+        getLogById({ logId })
             .then((result) => {
+                const errorLines = this.extractErrorLines(result.logBody);
+                const evidenceSection = errorLines
+                    ? 'KEY LOG LINES (extracted from the debug log):\n' + errorLines
+                    : '(No exception lines detected — analyzing full log)';
+
+                const system = 'You are a Salesforce Apex log analyzer. The user will provide key lines already extracted from an Apex debug log. For each error or exception, respond in this exact format:\n\nFINDING: <one-line description>\nEVIDENCE: <quote the exact line(s) shown above that prove this>\nEXPLANATION: <root cause and how to fix it>\n\nAlways copy the exact line text into EVIDENCE. Do not paraphrase it.';
+
                 const prompt =
-                    'You are a Salesforce expert. Analyze the following Apex log, identify any errors or exceptions, and explain their root cause in clear, concise language:\n\n' +
-                    result.logBody;
+                    evidenceSection +
+                    '\n\nExplain each error shown above. Quote the exact line text in the EVIDENCE section of your response.';
 
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         model: OLLAMA_MODEL,
+                        system: system,
                         prompt: prompt,
                         stream: false
                     })
@@ -127,8 +175,10 @@ export default class ApexLogAnalyzer extends LightningElement {
             });
     }
 
-    handleDownloadLog() {
-        getLatestLog()
+    handleDownloadLog(event) {
+        const logId = event.target.dataset.logId;
+
+        getLogById({ logId })
             .then((result) => {
                 const markdown = [
                     '# Apex Log',
@@ -156,7 +206,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                 this.dispatchEvent(
                     new ShowToastEvent({
                         title: 'Download Failed',
-                        message: error.body.message,
+                        message: error.body ? error.body.message : error.message,
                         variant: 'error'
                     })
                 );
