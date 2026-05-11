@@ -7,9 +7,13 @@ import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enabl
 const OLLAMA_ENDPOINT = 'http://localhost:11435/api/generate';
 const OLLAMA_MODEL = 'llama3.2:3b';
 
-export default class CpuLimitTrigger extends LightningElement {
+export default class ApexLogAnalyzer extends LightningElement {
     @track analysisResult;
     @track isAnalyzing = false;
+
+    get ollamaModel() {
+        return OLLAMA_MODEL;
+    }
     handleEnableTrace() {
         enableTraceFlag()
             .then(() => {
@@ -52,7 +56,7 @@ export default class CpuLimitTrigger extends LightningElement {
         getLatestLog()
             .then((result) => {
                 const prompt =
-                    'You are a Salesforce expert. Analyze the following Apex log and explain the CPU limit error and its root cause in clear, concise language:\n\n' +
+                    'You are a Salesforce expert. Analyze the following Apex log, identify any errors or exceptions, and explain their root cause in clear, concise language:\n\n' +
                     result.logBody;
 
                 return fetch(OLLAMA_ENDPOINT, {
@@ -99,7 +103,7 @@ export default class CpuLimitTrigger extends LightningElement {
         getLatestLog()
             .then((result) => {
                 const markdown = [
-                    '# Apex CPU Limit Log',
+                    '# Apex Log',
                     '',
                     `**Log ID:** ${result.logId}`,
                     `**User:** ${result.logUser}`,
@@ -114,7 +118,7 @@ export default class CpuLimitTrigger extends LightningElement {
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = 'apex-cpu-limit-log.md';
+                a.download = 'apex-log.md';
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);

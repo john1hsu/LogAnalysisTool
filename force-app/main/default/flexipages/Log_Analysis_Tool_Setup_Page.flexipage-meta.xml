@@ -17,8 +17,8 @@
         </itemInstances>
         <itemInstances>
             <componentInstance>
-                <componentName>c:cpuLimitTrigger</componentName>
-                <identifier>c_cpuLimitTrigger</identifier>
+                <componentName>c:apexLogAnalyzer</componentName>
+                <identifier>c_apexLogAnalyzer</identifier>
             </componentInstance>
         </itemInstances>
         <name>main</name>
