@@ -1,6 +1,5 @@
 import { LightningElement, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import triggerCpuLimitExceeded from '@salesforce/apex/ExceptionGeneratorController.triggerCpuLimitExceeded';
 import triggerTooManySOQLQueries from '@salesforce/apex/ExceptionGeneratorController.triggerTooManySOQLQueries';
 import getLatestLog from '@salesforce/apex/ExceptionGeneratorController.getLatestLog';
 import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enableTraceFlag';
@@ -27,19 +26,6 @@ export default class CpuLimitTrigger extends LightningElement {
                     new ShowToastEvent({
                         title: 'Enable Trace Failed',
                         message: error.body ? error.body.message : error.message,
-                        variant: 'error'
-                    })
-                );
-            });
-    }
-
-    handleTrigger() {
-        triggerCpuLimitExceeded()
-            .catch((error) => {
-                this.dispatchEvent(
-                    new ShowToastEvent({
-                        title: 'Apex Error',
-                        message: error.body.message,
                         variant: 'error'
                     })
                 );

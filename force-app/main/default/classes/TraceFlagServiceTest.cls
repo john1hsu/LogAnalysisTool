@@ -35,9 +35,12 @@ private class TraceFlagServiceTest {
             } else if (method == 'GET' && endpoint.contains('TraceFlag')) {
                 res.setStatusCode(200);
                 res.setBody('{"records":[{"Id":"7tfTest000000001AAA"}],"totalSize":1,"done":true}');
-            } else if (method == 'PATCH') {
+            } else if (method == 'DELETE') {
                 res.setStatusCode(204);
                 res.setBody('');
+            } else if (method == 'POST' && endpoint.contains('TraceFlag')) {
+                res.setStatusCode(201);
+                res.setBody('{"id":"7tfTest000000002AAA","success":true}');
             }
             return res;
         }

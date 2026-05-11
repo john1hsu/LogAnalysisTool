@@ -37,15 +37,16 @@ const server = http.createServer((req, res) => {
 
     setCorsHeaders(res, origin);
 
+    const forwardHeaders = { ...req.headers, host: `${OLLAMA_HOST}:${OLLAMA_PORT}` };
+    delete forwardHeaders['origin'];
+    delete forwardHeaders['referer'];
+
     const options = {
         hostname: OLLAMA_HOST,
         port: OLLAMA_PORT,
         path: req.url,
         method: req.method,
-        headers: {
-            ...req.headers,
-            host: `${OLLAMA_HOST}:${OLLAMA_PORT}`
-        }
+        headers: forwardHeaders
     };
 
     const proxyReq = http.request(options, (proxyRes) => {

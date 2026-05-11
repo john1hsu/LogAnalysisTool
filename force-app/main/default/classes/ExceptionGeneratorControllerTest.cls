@@ -29,13 +29,6 @@ private class ExceptionGeneratorControllerTest {
     }
 
     @IsTest
-    static void triggerCpuLimitExceeded_returnsInTestContext() {
-        Test.startTest();
-        ExceptionGeneratorController.triggerCpuLimitExceeded();
-        Test.stopTest();
-    }
-
-    @IsTest
     static void triggerTooManySOQLQueries_returnsInTestContext() {
         Test.startTest();
         ExceptionGeneratorController.triggerTooManySOQLQueries();

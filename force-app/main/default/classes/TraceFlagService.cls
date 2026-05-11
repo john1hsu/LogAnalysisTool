@@ -9,7 +9,7 @@ public with sharing class TraceFlagService {
 
     private static String getOrCreateDebugLevel() {
         String soql = 'SELECT Id FROM DebugLevel WHERE DeveloperName = \'' + DEBUG_LEVEL_NAME + '\'';
-        HttpResponse res = toolingRequest('GET', '/query?q=' + EncodingUtil.urlEncode(soql, 'UTF-8'), null);
+        HttpResponse res = toolingRequest('GET', '/query?q=' + EncodingUtil.urlEncode(soql, 'UTF-8'), null, 'query DebugLevel');
         Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(res.getBody());
         List<Object> records = (List<Object>) body.get('records');
 
@@ -27,10 +27,9 @@ public with sharing class TraceFlagService {
             'System' => 'NONE',
             'Validation' => 'NONE',
             'Visualforce' => 'NONE',
-            'Wave' => 'NONE',
             'Workflow' => 'NONE'
         };
-        HttpResponse createRes = toolingRequest('POST', '/sobjects/DebugLevel/', JSON.serialize(payload));
+        HttpResponse createRes = toolingRequest('POST', '/sobjects/DebugLevel/', JSON.serialize(payload), 'create DebugLevel');
         return (String) ((Map<String, Object>) JSON.deserializeUntyped(createRes.getBody())).get('id');
     }
 
@@ -40,27 +39,27 @@ public with sharing class TraceFlagService {
             'SELECT Id FROM TraceFlag WHERE TracedEntityId = \'' +
             userId +
             '\' AND LogType = \'USER_DEBUG\'';
-        HttpResponse res = toolingRequest('GET', '/query?q=' + EncodingUtil.urlEncode(soql, 'UTF-8'), null);
+        HttpResponse res = toolingRequest('GET', '/query?q=' + EncodingUtil.urlEncode(soql, 'UTF-8'), null, 'query TraceFlag');
         Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(res.getBody());
         List<Object> records = (List<Object>) body.get('records');
 
         String expiryStr = Datetime.now().addMinutes(30).formatGMT('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'');
-        Map<String, Object> payload = new Map<String, Object>{
-            'DebugLevelId' => debugLevelId,
-            'ExpirationDate' => expiryStr
-        };
 
         if (!records.isEmpty()) {
             String traceFlagId = (String) ((Map<String, Object>) records[0]).get('Id');
-            toolingRequest('PATCH', '/sobjects/TraceFlag/' + traceFlagId, JSON.serialize(payload));
-        } else {
-            payload.put('LogType', 'USER_DEBUG');
-            payload.put('TracedEntityId', userId);
-            toolingRequest('POST', '/sobjects/TraceFlag/', JSON.serialize(payload));
+            toolingRequest('DELETE', '/sobjects/TraceFlag/' + traceFlagId, null, 'delete existing TraceFlag');
         }
+
+        Map<String, Object> createPayload = new Map<String, Object>{
+            'DebugLevelId' => debugLevelId,
+            'ExpirationDate' => expiryStr,
+            'LogType' => 'USER_DEBUG',
+            'TracedEntityId' => userId
+        };
+        toolingRequest('POST', '/sobjects/TraceFlag/', JSON.serialize(createPayload), 'create TraceFlag');
     }
 
-    private static HttpResponse toolingRequest(String method, String path, String bodyStr) {
+    private static HttpResponse toolingRequest(String method, String path, String bodyStr, String stepLabel) {
         HttpRequest req = new HttpRequest();
         req.setEndpoint(BASE + path);
         req.setMethod(method);
@@ -72,11 +71,13 @@ public with sharing class TraceFlagService {
         try {
             res = new Http().send(req);
         } catch (CalloutException e) {
-            throw new AuraHandledException('Callout failed: ' + e.getMessage());
+            throw new AuraHandledException('Callout failed at [' + stepLabel + ']: ' + e.getMessage());
         }
         Integer code = res.getStatusCode();
         if (code < 200 || code >= 300) {
-            throw new AuraHandledException('Tooling API error (HTTP ' + code + '): ' + res.getBody());
+            throw new AuraHandledException(
+                'Tooling API error at [' + stepLabel + '] (HTTP ' + code + '): ' + res.getBody()
+            );
         }
         return res;
     }
