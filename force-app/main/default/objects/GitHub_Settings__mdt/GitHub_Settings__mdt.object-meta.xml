@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Stores configuration for GitHub API integration used by the Log Analysis Tool.</description>
+    <label>GitHub Settings</label>
+    <pluralLabel>GitHub Settings</pluralLabel>
+    <visibility>Public</visibility>
+    <fields>
+        <fullName>PAT__c</fullName>
+        <fieldManageability>DeveloperControlled</fieldManageability>
+        <label>Personal Access Token</label>
+        <length>255</length>
+        <type>Text</type>
+        <unique>false</unique>
+    </fields>
+    <fields>
+        <fullName>Repo_Owner__c</fullName>
+        <fieldManageability>DeveloperControlled</fieldManageability>
+        <label>Repository Owner</label>
+        <length>255</length>
+        <type>Text</type>
+        <unique>false</unique>
+    </fields>
+    <fields>
+        <fullName>Repo_Name__c</fullName>
+        <fieldManageability>DeveloperControlled</fieldManageability>
+        <label>Repository Name</label>
+        <length>255</length>
+        <type>Text</type>
+        <unique>false</unique>
+    </fields>
+    <fields>
+        <fullName>Workflow_File__c</fullName>
+        <fieldManageability>DeveloperControlled</fieldManageability>
+        <label>Workflow File Name</label>
+        <length>255</length>
+        <type>Text</type>
+        <unique>false</unique>
+    </fields>
+</CustomObject>

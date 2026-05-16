@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>Default</label>
+    <protected>false</protected>
+    <values>
+        <field>PAT__c</field>
+        <value xsi:type="xsd:string">REPLACE_WITH_YOUR_GITHUB_PAT</value>
+    </values>
+    <values>
+        <field>Repo_Owner__c</field>
+        <value xsi:type="xsd:string">john1hsu</value>
+    </values>
+    <values>
+        <field>Repo_Name__c</field>
+        <value xsi:type="xsd:string">LogAnalysisTool</value>
+    </values>
+    <values>
+        <field>Workflow_File__c</field>
+        <value xsi:type="xsd:string">fix-apex-error.yml</value>
+    </values>
+</CustomMetadata>

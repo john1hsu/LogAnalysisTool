@@ -1,0 +1,49 @@
+name: Fix Apex Error
+
+on:
+  workflow_dispatch:
+    inputs:
+      class_name:
+        description: 'Apex class name to fix (without .cls extension)'
+        required: true
+        type: string
+      error_finding:
+        description: 'Short description of the error identified by Ollama'
+        required: true
+        type: string
+
+jobs:
+  generate-fix:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install anthropic
+
+      - name: Generate fix with Claude
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLASS_NAME: ${{ inputs.class_name }}
+          ERROR_FINDING: ${{ inputs.error_finding }}
+        run: python scripts/generate-fix.py
+
+      - name: Create Pull Request
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: fix/${{ inputs.class_name }}-${{ github.run_number }}
+          commit-message: 'fix(${{ inputs.class_name }}): ${{ inputs.error_finding }}'
+          title: 'fix(${{ inputs.class_name }}): ${{ inputs.error_finding }}'
+          body-path: /tmp/pr-body.md
+          labels: ai-generated,apex-fix

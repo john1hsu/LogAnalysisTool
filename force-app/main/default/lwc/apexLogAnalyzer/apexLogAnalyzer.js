@@ -6,6 +6,7 @@ import triggerStackOverflow from '@salesforce/apex/ExceptionGeneratorController.
 import getRecentLogs from '@salesforce/apex/ExceptionGeneratorController.getRecentLogs';
 import getLogById from '@salesforce/apex/ExceptionGeneratorController.getLogById';
 import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enableTraceFlag';
+import dispatchFixWorkflow from '@salesforce/apex/GitHubController.dispatchFixWorkflow';
 
 const OLLAMA_ENDPOINT = 'http://localhost:11435/api/generate';
 const OLLAMA_MODEL = 'llama3.2:3b';
@@ -15,9 +16,16 @@ export default class ApexLogAnalyzer extends LightningElement {
     @track isAnalyzing = false;
     @track isLoadingLogs = false;
     @track recentLogs;
+    @track findingResult;   // parsed JSON from Ollama: {class, error, explanation}
+    @track prLink;
+    @track isDispatching = false;
 
     get ollamaModel() {
         return OLLAMA_MODEL;
+    }
+
+    get hasFinding() {
+        return !!this.findingResult;
     }
 
     handleEnableTrace() {
@@ -85,6 +93,8 @@ export default class ApexLogAnalyzer extends LightningElement {
         this.isLoadingLogs = true;
         this.recentLogs = null;
         this.analysisResult = null;
+        this.findingResult = null;
+        this.prLink = null;
 
         getRecentLogs()
             .then((logs) => {
@@ -133,21 +143,32 @@ export default class ApexLogAnalyzer extends LightningElement {
             .join('\n');
     }
 
+    parseOllamaJson(raw) {
+        let text = raw.trim();
+        // Strip markdown fences
+        if (text.startsWith('```')) {
+            const parts = text.split('```');
+            text = parts.length >= 3 ? parts[1].replace(/^json\s*/, '') : parts[parts.length - 1];
+            text = text.trim();
+        }
+        return JSON.parse(text);
+    }
+
     handleAnalyzeLog(event) {
         const logId = event.target.dataset.logId;
         this.isAnalyzing = true;
         this.analysisResult = null;
+        this.findingResult = null;
+        this.prLink = null;
 
         getLogById({ logId })
             .then((result) => {
                 const logBody = result.logBody;
                 const isTruncated = logBody.length > ApexLogAnalyzer.MAX_FULL_LOG_CHARS;
                 let logContent;
-                let preamble;
 
                 if (!isTruncated) {
-                    logContent = logBody;
-                    preamble = 'FULL DEBUG LOG:';
+                    logContent = 'FULL DEBUG LOG:\n' + logBody;
                 } else {
                     const errorLines = this.extractErrorLines(logBody);
                     if (!errorLines) {
@@ -155,13 +176,16 @@ export default class ApexLogAnalyzer extends LightningElement {
                         this.isAnalyzing = false;
                         return Promise.resolve(null);
                     }
-                    logContent = errorLines;
-                    preamble = 'KEY LOG LINES (log was too large to send in full — error lines extracted):';
+                    logContent = 'KEY LOG LINES (log was too large to send in full — error lines extracted):\n' + errorLines;
                 }
 
-                const system = 'You are a Salesforce Apex log analyzer. For each error or exception found, respond in this exact format:\n\nFINDING: <one-line description>\nEVIDENCE: <quote the exact line(s) from the log that prove this>\nEXPLANATION: <root cause and how to fix it>\n\nAlways copy the exact line text into EVIDENCE. Do not paraphrase it. If there are no errors, say so explicitly.';
+                const system =
+                    'You are a Salesforce Apex log analyzer. Analyze the log and identify errors or exceptions. ' +
+                    'Respond ONLY with a single JSON object — no markdown fences, no extra text — in this exact shape:\n' +
+                    '{"class": "ApexClassName", "error": "one-line error description", "evidence": "exact log line(s) that show the error", "explanation": "root cause explanation"\n}\n' +
+                    'If no errors are found, respond with: {"class": null, "error": null, "evidence": null, "explanation": "No errors detected."}';
 
-                const prompt = preamble + '\n' + logContent + '\n\nAnalyze this log and report any errors or exceptions using the format above.';
+                const prompt = logContent + '\n\nAnalyze this log. Return JSON only.';
 
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
@@ -175,7 +199,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                 }).catch((fetchError) => {
                     throw new Error(
                         `Network error connecting to Ollama at ${OLLAMA_ENDPOINT}: ${fetchError.message}. ` +
-                        `Ensure Ollama is running with CORS enabled: OLLAMA_ORIGINS="${window.location.origin}" ollama serve`
+                        `Ensure Ollama is running and the proxy is started with: npm run ollama:proxy`
                     );
                 });
             })
@@ -189,8 +213,19 @@ export default class ApexLogAnalyzer extends LightningElement {
                 return response.json();
             })
             .then((data) => {
-                if (data !== null) {
+                if (data === null) return;
+                let finding;
+                try {
+                    finding = this.parseOllamaJson(data.response);
+                } catch (e) {
+                    // JSON parse failed — show raw response as plain text fallback
                     this.analysisResult = data.response;
+                    return;
+                }
+                if (!finding.error) {
+                    this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
+                } else {
+                    this.findingResult = finding;
                 }
             })
             .catch((error) => {
@@ -204,6 +239,39 @@ export default class ApexLogAnalyzer extends LightningElement {
             })
             .finally(() => {
                 this.isAnalyzing = false;
+            });
+    }
+
+    handleCreateFixPr() {
+        if (!this.findingResult) return;
+        this.isDispatching = true;
+        this.prLink = null;
+
+        dispatchFixWorkflow({
+            className: this.findingResult.class,
+            errorFinding: this.findingResult.error
+        })
+            .then((actionsUrl) => {
+                this.prLink = actionsUrl;
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Fix Requested',
+                        message: 'GitHub Actions workflow triggered. A PR will be opened shortly.',
+                        variant: 'success'
+                    })
+                );
+            })
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Dispatch Failed',
+                        message: error.body ? error.body.message : error.message,
+                        variant: 'error'
+                    })
+                );
+            })
+            .finally(() => {
+                this.isDispatching = false;
             });
     }
 

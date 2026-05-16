@@ -76,6 +76,41 @@
         </div>
     </template>
 
+    <template lwc:if={hasFinding}>
+        <div class="slds-m-top_medium">
+            <lightning-card title="Error Finding" icon-name="utility:error">
+                <div class="slds-m-around_medium">
+                    <p><strong>Class:</strong> {findingResult.class}</p>
+                    <p class="slds-m-top_x-small"><strong>Error:</strong> {findingResult.error}</p>
+                    <template lwc:if={findingResult.evidence}>
+                        <p class="slds-m-top_x-small"><strong>Evidence:</strong></p>
+                        <pre class="slds-m-top_x-small" style="white-space: pre-wrap; font-size: 0.75rem; background: #f4f4f4; padding: 0.5rem; border-radius: 4px;">{findingResult.evidence}</pre>
+                    </template>
+                    <p class="slds-m-top_x-small"><strong>Explanation:</strong> {findingResult.explanation}</p>
+                    <div class="slds-m-top_medium">
+                        <lightning-button
+                            label="Create Fix PR"
+                            variant="brand"
+                            icon-name="utility:github"
+                            onclick={handleCreateFixPr}
+                            disabled={isDispatching}
+                        ></lightning-button>
+                        <template lwc:if={isDispatching}>
+                            <span class="slds-m-left_small">Triggering GitHub Actions...</span>
+                        </template>
+                    </div>
+                    <template lwc:if={prLink}>
+                        <div class="slds-m-top_small">
+                            <lightning-icon icon-name="utility:check" size="x-small" variant="success"></lightning-icon>
+                            <span class="slds-m-left_x-small">Workflow triggered — </span>
+                            <a href={prLink} target="_blank" rel="noopener noreferrer">view on GitHub Actions</a>
+                        </div>
+                    </template>
+                </div>
+            </lightning-card>
+        </div>
+    </template>
+
     <template lwc:if={analysisResult}>
         <div class="slds-m-top_medium">
             <lightning-card title="Log Analysis" icon-name="utility:einstein">
