@@ -109,7 +109,24 @@ export default class ApexLogAnalyzer extends LightningElement {
     }
 
     extractErrorLines(logBody) {
-        const ERROR_PATTERN = /exception|error|fatal|limit_usage|failed|caused by/i;
+        // Match only genuine Apex log event types that indicate errors.
+        // Uses word boundaries and pipe-delimited log format to avoid matching
+        // benign lines that contain 'error' as a substring (e.g. NAMED_CREDENTIAL_REQUEST).
+        const ERROR_EVENTS = [
+            'EXCEPTION_THROWN',
+            'FATAL_ERROR',
+            'LIMIT_USAGE_FOR_NS',
+            'SOQL_EXECUTE_BEGIN.*Too many',
+            'System\\.LimitException',
+            'System\\.CalloutException',
+            'System\\.DmlException',
+            'System\\.NullPointerException',
+            'System\\.QueryException',
+            'Caused by',
+            'EXECUTION_FINISHED.*EXCEPTION',
+            'CODE_UNIT_FINISHED.*EXCEPTION'
+        ];
+        const ERROR_PATTERN = new RegExp(ERROR_EVENTS.join('|'));
         return logBody
             .split('\n')
             .filter((line) => ERROR_PATTERN.test(line))
@@ -124,14 +141,18 @@ export default class ApexLogAnalyzer extends LightningElement {
         getLogById({ logId })
             .then((result) => {
                 const errorLines = this.extractErrorLines(result.logBody);
-                const evidenceSection = errorLines
-                    ? 'KEY LOG LINES (extracted from the debug log):\n' + errorLines
-                    : '(No exception lines detected — analyzing full log)';
 
-                const system = 'You are a Salesforce Apex log analyzer. The user will provide key lines already extracted from an Apex debug log. For each error or exception, respond in this exact format:\n\nFINDING: <one-line description>\nEVIDENCE: <quote the exact line(s) shown above that prove this>\nEXPLANATION: <root cause and how to fix it>\n\nAlways copy the exact line text into EVIDENCE. Do not paraphrase it.';
+                if (!errorLines) {
+                    this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
+                    this.isAnalyzing = false;
+                    return Promise.resolve(null);
+                }
+
+                const system = 'You are a Salesforce Apex log analyzer. The user will provide key lines already extracted from an Apex debug log. For each error or exception, respond in this exact format:\n\nFINDING: <one-line description>\nEVIDENCE: <quote the exact line(s) shown above that prove this>\nEXPLANATION: <root cause and how to fix it>\n\nAlways copy the exact line text into EVIDENCE. Do not paraphrase it. If there are no real errors in the lines provided, say so explicitly.';
 
                 const prompt =
-                    evidenceSection +
+                    'KEY LOG LINES (extracted from the debug log):\n' +
+                    errorLines +
                     '\n\nExplain each error shown above. Quote the exact line text in the EVIDENCE section of your response.';
 
                 return fetch(OLLAMA_ENDPOINT, {
@@ -151,6 +172,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                 });
             })
             .then((response) => {
+                if (response === null) return null;
                 if (!response.ok) {
                     return response.text().then((body) => {
                         throw new Error(`Ollama returned HTTP ${response.status}: ${body}`);
@@ -159,7 +181,9 @@ export default class ApexLogAnalyzer extends LightningElement {
                 return response.json();
             })
             .then((data) => {
-                this.analysisResult = data.response;
+                if (data !== null) {
+                    this.analysisResult = data.response;
+                }
             })
             .catch((error) => {
                 this.dispatchEvent(
