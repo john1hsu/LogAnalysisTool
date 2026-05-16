@@ -3,8 +3,8 @@ name: Fix Apex Error
 on:
   workflow_dispatch:
     inputs:
-      class_name:
-        description: 'Apex class name to fix (without .cls extension)'
+      class_names:
+        description: 'JSON array of candidate Apex class names (without .cls extension)'
         required: true
         type: string
       error_finding:
@@ -32,9 +32,10 @@ jobs:
         run: pip install anthropic
 
       - name: Generate fix with Claude
+        id: generate-fix
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          CLASS_NAME: ${{ inputs.class_name }}
+          CLASS_NAMES: ${{ inputs.class_names }}
           ERROR_FINDING: ${{ inputs.error_finding }}
         run: python scripts/generate-fix.py
 
@@ -42,8 +43,8 @@ jobs:
         uses: peter-evans/create-pull-request@v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: fix/${{ inputs.class_name }}-${{ github.run_number }}
-          commit-message: 'fix(${{ inputs.class_name }}): ${{ inputs.error_finding }}'
-          title: 'fix(${{ inputs.class_name }}): ${{ inputs.error_finding }}'
+          branch: fix/${{ steps.generate-fix.outputs.fixed_class }}-${{ github.run_number }}
+          commit-message: 'fix(${{ steps.generate-fix.outputs.fixed_class }}): ${{ inputs.error_finding }}'
+          title: 'fix(${{ steps.generate-fix.outputs.fixed_class }}): ${{ inputs.error_finding }}'
           body-path: /tmp/pr-body.md
           labels: ai-generated,apex-fix
