@@ -108,10 +108,10 @@ export default class ApexLogAnalyzer extends LightningElement {
             });
     }
 
+    // ~12 000 chars ≈ 3 000 tokens, leaving headroom for system prompt + response in a 4 096-token context window
+    static MAX_FULL_LOG_CHARS = 12000;
+
     extractErrorLines(logBody) {
-        // Match only genuine Apex log event types that indicate errors.
-        // Uses word boundaries and pipe-delimited log format to avoid matching
-        // benign lines that contain 'error' as a substring (e.g. NAMED_CREDENTIAL_REQUEST).
         const ERROR_EVENTS = [
             'EXCEPTION_THROWN',
             'FATAL_ERROR',
@@ -140,20 +140,28 @@ export default class ApexLogAnalyzer extends LightningElement {
 
         getLogById({ logId })
             .then((result) => {
-                const errorLines = this.extractErrorLines(result.logBody);
+                const logBody = result.logBody;
+                const isTruncated = logBody.length > ApexLogAnalyzer.MAX_FULL_LOG_CHARS;
+                let logContent;
+                let preamble;
 
-                if (!errorLines) {
-                    this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
-                    this.isAnalyzing = false;
-                    return Promise.resolve(null);
+                if (!isTruncated) {
+                    logContent = logBody;
+                    preamble = 'FULL DEBUG LOG:';
+                } else {
+                    const errorLines = this.extractErrorLines(logBody);
+                    if (!errorLines) {
+                        this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
+                        this.isAnalyzing = false;
+                        return Promise.resolve(null);
+                    }
+                    logContent = errorLines;
+                    preamble = 'KEY LOG LINES (log was too large to send in full — error lines extracted):';
                 }
 
-                const system = 'You are a Salesforce Apex log analyzer. The user will provide key lines already extracted from an Apex debug log. For each error or exception, respond in this exact format:\n\nFINDING: <one-line description>\nEVIDENCE: <quote the exact line(s) shown above that prove this>\nEXPLANATION: <root cause and how to fix it>\n\nAlways copy the exact line text into EVIDENCE. Do not paraphrase it. If there are no real errors in the lines provided, say so explicitly.';
+                const system = 'You are a Salesforce Apex log analyzer. For each error or exception found, respond in this exact format:\n\nFINDING: <one-line description>\nEVIDENCE: <quote the exact line(s) from the log that prove this>\nEXPLANATION: <root cause and how to fix it>\n\nAlways copy the exact line text into EVIDENCE. Do not paraphrase it. If there are no errors, say so explicitly.';
 
-                const prompt =
-                    'KEY LOG LINES (extracted from the debug log):\n' +
-                    errorLines +
-                    '\n\nExplain each error shown above. Quote the exact line text in the EVIDENCE section of your response.';
+                const prompt = preamble + '\n' + logContent + '\n\nAnalyze this log and report any errors or exceptions using the format above.';
 
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
