@@ -147,7 +147,7 @@ export default class ApexLogAnalyzer extends LightningElement {
             .then((snippet) => {
                 const system =
                     'You are a log labeler. Given the opening lines of a Salesforce Apex debug log, ' +
-                    'respond with ONLY a short label of 4-7 words describing what operation the log captures. ' +
+                    'respond with ONLY a short label of 4-7 words, maximum 60 characters, describing what operation the log captures. ' +
                     'No punctuation at the end. No explanation. Examples: ' +
                     '"Too Many SOQL Queries in Loop", "Stack Overflow in Recursive Method", "Callout After DML Statement"';
                 const prompt = 'Label this log:\n' + snippet;
@@ -163,7 +163,7 @@ export default class ApexLogAnalyzer extends LightningElement {
             })
             .then((data) => {
                 if (!data?.response) return;
-                const name = data.response.trim().replace(/[.!?]+$/, '');
+                const name = data.response.trim().replace(/[.!?]+$/, '').slice(0, 60);
                 // Reassign the array to ensure LWC detects the change.
                 this.recentLogs = this.recentLogs.map((log) =>
                     log.logId === logId ? { ...log, displayName: name } : log
