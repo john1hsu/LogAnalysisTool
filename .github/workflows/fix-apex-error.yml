@@ -18,6 +18,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write
 
     steps:
       - name: Checkout repository
@@ -39,12 +40,19 @@ jobs:
           ERROR_FINDING: ${{ inputs.error_finding }}
         run: python scripts/generate-fix.py
 
+      - name: Create labels if missing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh label create "ai-generated" --color "0075ca" --description "Created by AI" 2>/dev/null || true
+          gh label create "apex-fix"     --color "e4e669" --description "Apex code fix"  2>/dev/null || true
+
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          branch: fix/${{ steps.generate-fix.outputs.fixed_class }}-${{ github.run_number }}
-          commit-message: 'fix(${{ steps.generate-fix.outputs.fixed_class }}): ${{ inputs.error_finding }}'
-          title: 'fix(${{ steps.generate-fix.outputs.fixed_class }}): ${{ inputs.error_finding }}'
+          branch: fix/${{ steps.generate-fix.outputs.fixed_class || 'unknown' }}-${{ github.run_number }}
+          commit-message: 'fix(${{ steps.generate-fix.outputs.fixed_class || inputs.class_names }}): ${{ inputs.error_finding }}'
+          title: 'fix(${{ steps.generate-fix.outputs.fixed_class || inputs.class_names }}): ${{ inputs.error_finding }}'
           body-path: /tmp/pr-body.md
           labels: ai-generated,apex-fix
