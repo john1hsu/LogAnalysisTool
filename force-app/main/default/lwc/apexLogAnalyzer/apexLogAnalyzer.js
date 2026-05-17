@@ -124,7 +124,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                 // Wait for all naming requests to settle before showing the card.
                 return Promise.allSettled(
                     mapped.map((log) =>
-                        this.nameLogWithOllama(log.logId).then((name) => ({ ...log, displayName: name || log.operation }))
+                        this.nameLogWithOllama(log.logId, log.operation).then((name) => ({ ...log, displayName: name || log.operation }))
                     )
                 ).then((results) => {
                     this.recentLogs = results.map((r) => (r.status === 'fulfilled' ? r.value : r.reason));
@@ -149,20 +149,58 @@ export default class ApexLogAnalyzer extends LightningElement {
     static MAX_FULL_LOG_CHARS = 12000;
 
     /**
-     * Fetches the first ~1000 bytes of a log, sends them to Ollama, and returns
-     * a Promise that resolves with the generated title string (or null on failure).
+     * Extracts meaningful signals from the raw log snippet so Ollama receives
+     * clean structured facts instead of confusing raw event lines.
      */
-    nameLogWithOllama(logId) {
+    buildLogSummary(snippet, operation) {
+        const lines = snippet.split('\n');
+        let hasFatalError = false;
+        let fatalMessage = '';
+        const codeUnits = [];
+
+        for (const line of lines) {
+            if (line.includes('FATAL_ERROR')) {
+                hasFatalError = true;
+                // Extract the error message after the last pipe
+                const parts = line.split('|');
+                fatalMessage = parts[parts.length - 1].trim();
+            }
+            if ((line.includes('CODE_UNIT_STARTED') || line.includes('METHOD_ENTRY')) && codeUnits.length < 4) {
+                const parts = line.split('|');
+                const last = parts[parts.length - 1].trim();
+                // Only capture user-defined class entries (not system internals)
+                if (/^[A-Z][a-zA-Z0-9_]+\./.test(last) && !codeUnits.includes(last)) {
+                    codeUnits.push(last);
+                }
+            }
+        }
+
+        const lines2 = [
+            'Operation: ' + operation,
+            'Fatal error: ' + (hasFatalError ? fatalMessage || 'yes' : 'none'),
+            'Code units: ' + (codeUnits.length ? codeUnits.join(', ') : 'unknown')
+        ];
+        return lines2.join('\n');
+    }
+
+    /**
+     * Fetches the first ~1000 bytes of a log, extracts key signals, and asks
+     * Ollama to produce a short title based on structured facts — not raw bytes.
+     * Returns a Promise resolving to the title string or null on failure.
+     */
+    nameLogWithOllama(logId, operation) {
         return getLogSnippet({ logId })
             .then((snippet) => {
+                const summary = this.buildLogSummary(snippet, operation || '');
                 const system =
-                    'You are a log titler. Given the opening lines of a Salesforce Apex debug log, ' +
-                    'respond with ONLY a Title Case title of 3-6 words that describes what happened, like a newspaper headline. ' +
-                    'The log may be a successful run or an error — describe what the code actually did, do NOT assume an error. ' +
+                    'You are a log titler. Given structured facts about a Salesforce Apex debug log execution, ' +
+                    'respond with ONLY a Title Case title of 3-6 words describing what happened. ' +
+                    'If "Fatal error" is "none", this is a successful execution — do NOT invent an error in the title. ' +
+                    'Base the title on the Operation and Code units fields. ' +
                     'No verbs, no punctuation, no articles unless needed. Maximum 50 characters. ' +
-                    'Success examples: "Account List Retrieval", "Order Processing Complete", "Contact Update Trigger", "Batch Job Execution". ' +
-                    'Error examples: "Too Many SOQL Queries", "Stack Overflow Error", "Callout After DML", "Null Pointer in Trigger".';
-                const prompt = 'Label this log:\n' + snippet;
+                    'Success examples: "Recent Log Retrieval", "Contact Trigger Execution", "Batch Job Complete". ' +
+                    'Error examples: "Too Many SOQL Queries", "Stack Overflow Error", "Callout After DML".';
+                const prompt = 'Log facts:\n' + summary;
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
