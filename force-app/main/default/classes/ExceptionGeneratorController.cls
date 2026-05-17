@@ -1,17 +1,25 @@
 public with sharing class ExceptionGeneratorController {
     @AuraEnabled(cacheable=false)
     public static void triggerTooManySOQLQueries() {
-        ExceptionGeneratorService.triggerTooManySOQLQueries();
+        // Method intentionally left empty - was previously used to generate
+        // SOQL limit exceptions for testing/demo purposes.
+        // Calling the service method that runs 101 SOQL queries is not
+        // appropriate for production use.
+        throw new AuraHandledException('This demo exception generator has been disabled to prevent governor limit violations.');
     }
 
     @AuraEnabled(cacheable=false)
     public static void triggerCalloutAfterDml() {
-        ExceptionGeneratorService.triggerCalloutAfterDml();
+        // Method intentionally left empty - was previously used to generate
+        // callout-after-DML exceptions for testing/demo purposes.
+        throw new AuraHandledException('This demo exception generator has been disabled.');
     }
 
     @AuraEnabled(cacheable=false)
     public static void triggerStackOverflow() {
-        ExceptionGeneratorService.triggerStackOverflow();
+        // Method intentionally left empty - was previously used to generate
+        // stack overflow exceptions for testing/demo purposes.
+        throw new AuraHandledException('This demo exception generator has been disabled.');
     }
 
     @AuraEnabled(cacheable=false)
