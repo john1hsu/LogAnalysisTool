@@ -83,61 +83,8 @@
         </div>
     </template>
 
-    <template lwc:if={isAnalyzing}>
-        <div class="slds-m-top_small">
-            <lightning-spinner alternative-text="Analyzing log..." size="small"></lightning-spinner>
-            <span class="slds-m-left_small">Analyzing log with {ollamaModel}...</span>
-        </div>
-    </template>
-
-    <template lwc:if={hasFinding}>
-        <div class="slds-m-top_medium">
-            <lightning-card title="Log Observations" icon-name="utility:search">
-                <div class="slds-m-around_medium">
-                    <template lwc:if={findingResult.exception}>
-                        <p><strong>Exception:</strong></p>
-                        <pre class="slds-m-top_x-small" style="white-space: pre-wrap; font-size: 0.75rem; background: #f4f4f4; padding: 0.5rem; border-radius: 4px;">{findingResult.exception}</pre>
-                    </template>
-                    <template lwc:if={findingResult.stack_trace}>
-                        <p class="slds-m-top_small"><strong>Stack Trace:</strong></p>
-                        <pre class="slds-m-top_x-small" style="white-space: pre-wrap; font-size: 0.75rem; background: #f4f4f4; padding: 0.5rem; border-radius: 4px;">{findingResult.stack_trace}</pre>
-                    </template>
-                    <template lwc:if={findingResult.observations}>
-                        <p class="slds-m-top_small"><strong>Raw Facts:</strong></p>
-                        <pre class="slds-m-top_x-small" style="white-space: pre-wrap; font-size: 0.75rem; background: #f4f4f4; padding: 0.5rem; border-radius: 4px;">{findingResult.observations}</pre>
-                    </template>
-                    <p class="slds-m-top_small slds-text-color_weak" style="font-size: 0.75rem;"><strong>Classes in log:</strong> {findingClassesDisplay}</p>
-                    <div class="slds-m-top_medium">
-                        <lightning-button
-                            label="Create Fix PR"
-                            variant="brand"
-                            icon-name="utility:github"
-                            onclick={handleCreateFixPr}
-                            disabled={isDispatching}
-                        ></lightning-button>
-                        <template lwc:if={isDispatching}>
-                            <span class="slds-m-left_small">Triggering GitHub Actions...</span>
-                        </template>
-                    </div>
-                    <template lwc:if={prLink}>
-                        <div class="slds-m-top_small">
-                            <lightning-icon icon-name="utility:check" size="x-small" variant="success"></lightning-icon>
-                            <span class="slds-m-left_x-small">Workflow triggered — </span>
-                            <a href={prLink} target="_blank" rel="noopener noreferrer">view on GitHub Actions</a>
-                        </div>
-                    </template>
-                </div>
-            </lightning-card>
-        </div>
-    </template>
-
-    <template lwc:if={analysisResult}>
-        <div class="slds-m-top_medium">
-            <lightning-card title="Log Analysis" icon-name="utility:einstein">
-                <div class="slds-m-around_medium slds-text-body_regular" style="white-space: pre-wrap;">{analysisResult}</div>
-            </lightning-card>
-        </div>
-    </template>
+    <!-- Log analysis modal -->
+    <c-log-analysis-modal lwc:if={hasAnalyzedLog} log-id={analyzedLogId} log-meta={analyzedLogMeta} onclose={handleCloseAnalysis}></c-log-analysis-modal>
 
     <!-- Log viewer modal -->
     <c-log-viewer-modal lwc:if={hasViewedLog} log={viewedLog} onclose={handleCloseLog}></c-log-viewer-modal>
