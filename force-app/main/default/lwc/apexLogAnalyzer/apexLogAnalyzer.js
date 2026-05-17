@@ -212,13 +212,18 @@ export default class ApexLogAnalyzer extends LightningElement {
                 }
 
                 const system =
-                    'You are a Salesforce Apex debug log parser. Your only job is to extract factual observations — do NOT diagnose root causes or suggest fixes. ' +
-                    'Respond ONLY with a single JSON object — no markdown fences, no extra text — in this exact shape:\n' +
-                    '{"exception": "exact exception type and message from the log", "stack_trace": "exact stack trace lines copied verbatim from the log", "observations": "other factual details: limit values, DML counts, line numbers, any other raw facts"}\n' +
-                    'Copy log lines verbatim. Do not interpret or explain anything. ' +
-                    'If no errors are found, respond with: {"exception": null, "stack_trace": null, "observations": "No exceptions or errors detected in this log."}';;
+                    'You are a log data extractor. Extract verbatim text from a Salesforce Apex debug log. ' +
+                    'Output ONLY a JSON object with these three fields:\n' +
+                    '  "exception": copy the exact exception class and message string as it appears in the log, or null\n' +
+                    '  "stack_trace": copy the exact stack trace lines as they appear in the log, or null\n' +
+                    '  "observations": a bullet list of raw facts copied from the log — include: exact line numbers, ' +
+                    'exact limit counts (e.g. "SOQL queries: 101 of 100"), exact DML counts, exact class and method names from the stack, ' +
+                    'exact timestamps. Copy text verbatim. No sentences, no analysis, no explanations.\n' +
+                    'Example output:\n' +
+                    '{"exception":"System.LimitException: Too many SOQL queries: 101","stack_trace":"Class.MyService.doWork: line 42\\nClass.MyController.run: line 10","observations":"- SOQL queries: 101 of 100\\n- Line 42: MyService.doWork\\n- Line 10: MyController.run"}\n' +
+                    'If no exception is found: {"exception":null,"stack_trace":null,"observations":"No exception found."}';
 
-                const prompt = logContent + '\n\nAnalyze this log. Return JSON only.';
+                const prompt = logContent + '\n\nExtract the exception, stack trace, and raw facts. Output JSON only.';
 
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
