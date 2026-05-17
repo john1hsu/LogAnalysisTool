@@ -16,7 +16,8 @@ export default class ApexLogAnalyzer extends LightningElement {
     @track isAnalyzing = false;
     @track isLoadingLogs = false;
     @track recentLogs;
-    @track findingResult;   // parsed JSON from Ollama: {class, error, explanation}
+    @track findingResult;   // parsed JSON from Ollama: {error, evidence, explanation}
+    @track logClassNames = []; // all Apex class names extracted from the raw log body
     @track prLink;
     @track isDispatching = false;
 
@@ -29,7 +30,7 @@ export default class ApexLogAnalyzer extends LightningElement {
     }
 
     get findingClassesDisplay() {
-        return (this.findingResult?.classes ?? []).join(', ');
+        return this.logClassNames.join(', ');
     }
 
     handleEnableTrace() {
@@ -98,6 +99,7 @@ export default class ApexLogAnalyzer extends LightningElement {
         this.recentLogs = null;
         this.analysisResult = null;
         this.findingResult = null;
+        this.logClassNames = [];
         this.prLink = null;
 
         getRecentLogs()
@@ -124,6 +126,29 @@ export default class ApexLogAnalyzer extends LightningElement {
 
     // ~12 000 chars ≈ 3 000 tokens, leaving headroom for system prompt + response in a 4 096-token context window
     static MAX_FULL_LOG_CHARS = 12000;
+
+    /**
+     * Scans the full raw log body and returns a deduplicated array of every
+     * Apex class name found in code-unit / method / exception event lines.
+     * Patterns like "ClassName.methodName" appear after the last "|" delimiter
+     * in events such as CODE_UNIT_STARTED, METHOD_ENTRY, EXCEPTION_THROWN, etc.
+     * The Python script will silently skip any name that has no .cls file on
+     * disk, so it is safe to be liberal here.
+     */
+    extractAllClassNames(logBody) {
+        const seen = new Set();
+        // Match an uppercase-starting identifier immediately followed by a dot
+        // and another identifier, preceded by a pipe — the standard log format.
+        const CLASS_PATTERN = /\|([A-Z][a-zA-Z0-9_]+)\.[a-zA-Z0-9_<]/g;
+        for (const line of logBody.split('\n')) {
+            CLASS_PATTERN.lastIndex = 0;
+            let match;
+            while ((match = CLASS_PATTERN.exec(line)) !== null) {
+                seen.add(match[1]);
+            }
+        }
+        return [...seen];
+    }
 
     extractErrorLines(logBody) {
         const ERROR_EVENTS = [
@@ -163,11 +188,14 @@ export default class ApexLogAnalyzer extends LightningElement {
         this.isAnalyzing = true;
         this.analysisResult = null;
         this.findingResult = null;
+        this.logClassNames = [];
         this.prLink = null;
 
         getLogById({ logId })
             .then((result) => {
                 const logBody = result.logBody;
+                // Extract class names from the full log before any truncation.
+                this.logClassNames = this.extractAllClassNames(logBody);
                 const isTruncated = logBody.length > ApexLogAnalyzer.MAX_FULL_LOG_CHARS;
                 let logContent;
 
@@ -186,9 +214,8 @@ export default class ApexLogAnalyzer extends LightningElement {
                 const system =
                     'You are a Salesforce Apex log analyzer. Analyze the log and identify errors or exceptions. ' +
                     'Respond ONLY with a single JSON object — no markdown fences, no extra text — in this exact shape:\n' +
-                    '{"classes": ["ApexClassName1", "ApexClassName2"], "error": "one-line error description", "evidence": "exact log line(s) that show the error", "explanation": "root cause explanation"}\n' +
-                    '"classes" must be an array of every Apex class name you think may be involved in the error (even if uncertain). ' +
-                    'If no errors are found, respond with: {"classes": [], "error": null, "evidence": null, "explanation": "No errors detected."}'
+                    '{"error": "one-line error description", "evidence": "exact log line(s) that show the error", "explanation": "root cause explanation"}\n' +
+                    'If no errors are found, respond with: {"error": null, "evidence": null, "explanation": "No errors detected."}';
 
                 const prompt = logContent + '\n\nAnalyze this log. Return JSON only.';
 
@@ -227,7 +254,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                     this.analysisResult = data.response;
                     return;
                 }
-                if (!finding.error || !finding.classes?.length) {
+                if (!finding.error) {
                     this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
                 } else {
                     this.findingResult = finding;
@@ -253,7 +280,7 @@ export default class ApexLogAnalyzer extends LightningElement {
         this.prLink = null;
 
         dispatchFixWorkflow({
-            classNames: JSON.stringify(this.findingResult.classes),
+            classNames: JSON.stringify(this.logClassNames),
             errorFinding: this.findingResult.error
         })
             .then((actionsUrl) => {
