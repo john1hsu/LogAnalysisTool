@@ -49,18 +49,26 @@ classes_section = "\n\n".join(
 client = anthropic.Anthropic()
 
 system_prompt = (
-    "You are a Salesforce Apex expert. "
-    "You will receive one or more Apex class source files and a description of a bug or error found in a debug log. "
-    "Identify which single class is the root cause and fix it. "
+    "You are a senior Salesforce Apex engineer conducting a code review and bug fix. "
+    "You will receive raw factual observations extracted from a debug log by an automated tool, "
+    "followed by the source code of every Apex class that appeared in that log. "
+    "Treat the observations as an unverified starting point — they may be incomplete or point to the wrong class. "
+    "Your job is to:\n"
+    "  1. Read ALL provided class sources carefully.\n"
+    "  2. Determine the true root cause by reasoning from the code and the observations together.\n"
+    "  3. Identify the single class that needs to change to fix the problem.\n"
+    "  4. Implement the correct, production-quality fix.\n"
     "Respond ONLY with valid JSON, no markdown fences, no extra text, in this exact shape:\n"
     '{"fixed_class": "<class name without .cls>", "fixed_code": "<complete fixed Apex class source>", '
-    '"explanation": "<what you changed and why>", "pr_body": "<markdown PR description with before/after explanation>"}'
+    '"explanation": "<your own root cause analysis and what you changed>", '
+    '"pr_body": "<markdown PR description: root cause, fix summary, before/after comparison>"}'
 )
 
 user_prompt = (
-    f"Error found in debug log:\n{ERROR_FINDING}\n\n"
-    f"Apex class files to examine:\n\n{classes_section}\n\n"
-    "Identify which class contains the bug and fix it. "
+    f"Raw observations from the debug log (reported by automated tool — treat as unverified):\n"
+    f"{ERROR_FINDING}\n\n"
+    f"Apex class sources from the same log run:\n\n{classes_section}\n\n"
+    "Investigate the code, determine the actual root cause, and fix it. "
     "Return the complete fixed class source in fixed_code and the class name (without .cls) in fixed_class."
 )
 

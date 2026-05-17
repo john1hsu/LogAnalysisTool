@@ -212,10 +212,11 @@ export default class ApexLogAnalyzer extends LightningElement {
                 }
 
                 const system =
-                    'You are a Salesforce Apex log analyzer. Analyze the log and identify errors or exceptions. ' +
+                    'You are a Salesforce Apex debug log parser. Your only job is to extract factual observations — do NOT diagnose root causes or suggest fixes. ' +
                     'Respond ONLY with a single JSON object — no markdown fences, no extra text — in this exact shape:\n' +
-                    '{"error": "one-line error description", "evidence": "exact log line(s) that show the error", "explanation": "root cause explanation"}\n' +
-                    'If no errors are found, respond with: {"error": null, "evidence": null, "explanation": "No errors detected."}';
+                    '{"exception": "exact exception type and message from the log", "stack_trace": "exact stack trace lines copied verbatim from the log", "observations": "other factual details: limit values, DML counts, line numbers, any other raw facts"}\n' +
+                    'Copy log lines verbatim. Do not interpret or explain anything. ' +
+                    'If no errors are found, respond with: {"exception": null, "stack_trace": null, "observations": "No exceptions or errors detected in this log."}';;
 
                 const prompt = logContent + '\n\nAnalyze this log. Return JSON only.';
 
@@ -254,7 +255,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                     this.analysisResult = data.response;
                     return;
                 }
-                if (!finding.error) {
+                if (!finding.exception) {
                     this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
                 } else {
                     this.findingResult = finding;
@@ -279,9 +280,16 @@ export default class ApexLogAnalyzer extends LightningElement {
         this.isDispatching = true;
         this.prLink = null;
 
+        // Compose a factual observations report for Claude — no diagnosis, just raw facts.
+        const observationsReport = [
+            this.findingResult.exception ? `Exception: ${this.findingResult.exception}` : null,
+            this.findingResult.stack_trace ? `Stack trace:\n${this.findingResult.stack_trace}` : null,
+            this.findingResult.observations ? `Other observations:\n${this.findingResult.observations}` : null
+        ].filter(Boolean).join('\n\n');
+
         dispatchFixWorkflow({
             classNames: JSON.stringify(this.logClassNames),
-            errorFinding: this.findingResult.error
+            errorFinding: observationsReport
         })
             .then((actionsUrl) => {
                 this.prLink = actionsUrl;
