@@ -14,17 +14,17 @@ public with sharing class ExceptionGeneratorController {
         ExceptionGeneratorService.triggerStackOverflow();
     }
 
-    @AuraEnabled(cacheable=false)
+    @AuraEnabled(cacheable=true)
     public static ApexLogService.ApexLogResult getLatestLog() {
         return ApexLogService.getLatestLog();
     }
 
-    @AuraEnabled(cacheable=false)
+    @AuraEnabled(cacheable=true)
     public static List<ApexLogService.ApexLogSummary> getRecentLogs() {
         return ApexLogService.getRecentLogs();
     }
 
-    @AuraEnabled(cacheable=false)
+    @AuraEnabled(cacheable=true)
     public static ApexLogService.ApexLogResult getLogById(String logId) {
         return ApexLogService.getLogById(logId);
     }
