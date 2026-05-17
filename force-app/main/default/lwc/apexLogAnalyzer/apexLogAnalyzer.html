@@ -154,7 +154,7 @@
                     <p class="slds-m-top_xx-small" style="font-size: 0.75rem; opacity: 0.8;">{viewedLog.formattedDate}</p>
                 </header>
                 <div class="slds-modal__content slds-p-around_medium" style="max-height: 70vh; overflow-y: auto;">
-                    <pre style="white-space: pre; font-size: 0.7rem; font-family: monospace; margin: 0;">{viewedLog.logBody}</pre>
+                    <pre style="white-space: pre-wrap; word-break: break-all; font-size: 0.7rem; font-family: monospace; margin: 0;">{viewedLog.logBody}</pre>
                 </div>
                 <footer class="slds-modal__footer">
                     <lightning-button label="Close" onclick={handleCloseLog}></lightning-button>
