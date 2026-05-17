@@ -1,13 +1,4 @@
 <template>
-    <!-- ── Toolbar ──────────────────────────────────────────────────────── -->
-    <div class="slds-m-bottom_small">
-        <lightning-button
-            label="Enable Trace"
-            variant="success"
-            onclick={handleEnableTrace}
-        ></lightning-button>
-    </div>
-
     <!-- ── Initial load spinner ─────────────────────────────────────────── -->
     <template lwc:if={isLoadingLogs}>
         <div class="slds-m-top_small">

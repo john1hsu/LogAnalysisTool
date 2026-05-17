@@ -32,27 +32,8 @@ export default class LogAnalyzerConsole extends LightningElement {
     get hasLogs() { return this.recentLogs && this.recentLogs.length > 0; }
 
     connectedCallback() {
+        enableTraceFlag().catch(() => {}); // best-effort; silently ignore if already set
         this.loadPage();
-    }
-
-    // ─── Trace flag ──────────────────────────────────────────────────────────
-
-    handleEnableTrace() {
-        enableTraceFlag()
-            .then(() => {
-                this.dispatchEvent(new ShowToastEvent({
-                    title: 'Trace Enabled',
-                    message: 'Debug trace flag set for 30 minutes.',
-                    variant: 'success'
-                }));
-            })
-            .catch((error) => {
-                this.dispatchEvent(new ShowToastEvent({
-                    title: 'Enable Trace Failed',
-                    message: error.body ? error.body.message : error.message,
-                    variant: 'error'
-                }));
-            });
     }
 
     // ─── Log loading ─────────────────────────────────────────────────────────
