@@ -20,6 +20,12 @@ export default class ApexLogAnalyzer extends LightningElement {
     @track logClassNames = []; // all Apex class names extracted from the raw log body
     @track prLink;
     @track isDispatching = false;
+    @track viewedLog = null;  // {operation, formattedDate, logBody} shown in the viewer modal
+    @track isLoadingView = false;
+
+    get hasViewedLog() {
+        return !!this.viewedLog;
+    }
 
     get ollamaModel() {
         return OLLAMA_MODEL;
@@ -318,6 +324,38 @@ export default class ApexLogAnalyzer extends LightningElement {
             .finally(() => {
                 this.isDispatching = false;
             });
+    }
+
+    handleViewLog(event) {
+        const logId = event.target.dataset.logId;
+        const meta = this.recentLogs.find((l) => l.logId === logId);
+        this.isLoadingView = true;
+        this.viewedLog = null;
+
+        getLogById({ logId })
+            .then((result) => {
+                this.viewedLog = {
+                    operation: meta ? meta.operation : logId,
+                    formattedDate: meta ? meta.formattedDate : '',
+                    logBody: result.logBody
+                };
+            })
+            .catch((error) => {
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Load Failed',
+                        message: error.body ? error.body.message : error.message,
+                        variant: 'error'
+                    })
+                );
+            })
+            .finally(() => {
+                this.isLoadingView = false;
+            });
+    }
+
+    handleCloseLog() {
+        this.viewedLog = null;
     }
 
     handleDownloadLog(event) {

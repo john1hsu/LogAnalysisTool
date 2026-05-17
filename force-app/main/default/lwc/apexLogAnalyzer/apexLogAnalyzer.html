@@ -49,9 +49,16 @@
                             </div>
                             <div class="slds-col slds-grow-none">
                                 <lightning-button
+                                    label="View"
+                                    data-log-id={log.logId}
+                                    onclick={handleViewLog}
+                                    disabled={isLoadingView}
+                                ></lightning-button>
+                                <lightning-button
                                     label="Download"
                                     data-log-id={log.logId}
                                     onclick={handleDownloadLog}
+                                    class="slds-m-left_x-small"
                                 ></lightning-button>
                                 <lightning-button
                                     label="Analyze"
@@ -122,6 +129,38 @@
             <lightning-card title="Log Analysis" icon-name="utility:einstein">
                 <div class="slds-m-around_medium slds-text-body_regular" style="white-space: pre-wrap;">{analysisResult}</div>
             </lightning-card>
+        </div>
+    </template>
+
+    <!-- Log viewer modal -->
+    <template lwc:if={hasViewedLog}>
+        <section role="dialog" tabindex="-1" aria-modal="true" aria-label="Log Viewer"
+            class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container" style="max-width: 90vw; width: 90vw;">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close slds-button_icon-inverse"
+                        title="Close" onclick={handleCloseLog}>
+                        <lightning-icon icon-name="utility:close" size="small" variant="inverse"></lightning-icon>
+                        <span class="slds-assistive-text">Close</span>
+                    </button>
+                    <h2 class="slds-modal__title">{viewedLog.operation}</h2>
+                    <p class="slds-m-top_xx-small" style="font-size: 0.75rem; opacity: 0.8;">{viewedLog.formattedDate}</p>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium" style="max-height: 70vh; overflow-y: auto;">
+                    <pre style="white-space: pre; font-size: 0.7rem; font-family: monospace; margin: 0;">{viewedLog.logBody}</pre>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button label="Close" onclick={handleCloseLog}></lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <template lwc:if={isLoadingView}>
+        <div class="slds-m-top_small">
+            <lightning-spinner alternative-text="Loading log..." size="small"></lightning-spinner>
+            <span class="slds-m-left_small">Loading log...</span>
         </div>
     </template>
 </template>
