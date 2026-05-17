@@ -73,6 +73,39 @@ public with sharing class ApexLogService {
         return fetchLogBody(logs[0]);
     }
 
+    public static String getLogSnippet(String logId) {
+        List<ApexLog> logs = [
+            SELECT Id
+            FROM ApexLog
+            WHERE Id = :logId
+            AND LogUser.Id = :UserInfo.getUserId()
+            LIMIT 1
+        ];
+        if (logs.isEmpty()) {
+            throw new AuraHandledException('Log not found or access denied.');
+        }
+        String endpoint =
+            'callout:LogAnalysisToolAPI/services/data/v66.0/tooling/sobjects/ApexLog/' +
+            logId +
+            '/Body/';
+        HttpRequest req = new HttpRequest();
+        req.setEndpoint(endpoint);
+        req.setMethod('GET');
+        req.setHeader('Range', 'bytes=0-999');
+        HttpResponse res;
+        try {
+            res = new Http().send(req);
+        } catch (CalloutException e) {
+            throw new AuraHandledException('Callout failed: ' + e.getMessage());
+        }
+        if (res.getStatusCode() != 200 && res.getStatusCode() != 206) {
+            throw new AuraHandledException(
+                'Failed to retrieve log snippet (HTTP ' + res.getStatusCode() + ')'
+            );
+        }
+        return res.getBody();
+    }
+
     private static ApexLogResult fetchLogBody(ApexLog log) {
         String endpoint =
             'callout:LogAnalysisToolAPI/services/data/v66.0/tooling/sobjects/ApexLog/' +

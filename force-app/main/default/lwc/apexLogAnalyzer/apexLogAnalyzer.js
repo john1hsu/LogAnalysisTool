@@ -5,6 +5,7 @@ import triggerCalloutAfterDml from '@salesforce/apex/ExceptionGeneratorControlle
 import triggerStackOverflow from '@salesforce/apex/ExceptionGeneratorController.triggerStackOverflow';
 import getRecentLogs from '@salesforce/apex/ExceptionGeneratorController.getRecentLogs';
 import getLogById from '@salesforce/apex/ExceptionGeneratorController.getLogById';
+import getLogSnippet from '@salesforce/apex/ExceptionGeneratorController.getLogSnippet';
 import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enableTraceFlag';
 import dispatchFixWorkflow from '@salesforce/apex/GitHubController.dispatchFixWorkflow';
 
@@ -113,8 +114,11 @@ export default class ApexLogAnalyzer extends LightningElement {
                 this.recentLogs = logs.map((log) => ({
                     ...log,
                     formattedDate: new Date(log.logDate).toLocaleString(),
-                    sizeKb: Math.round(log.logLength / 1024)
+                    sizeKb: Math.round(log.logLength / 1024),
+                    displayName: log.operation  // will be replaced by Ollama name
                 }));
+                // Fire naming in parallel — each row updates independently as names arrive.
+                this.recentLogs.forEach((log) => this.nameLogWithOllama(log.logId));
             })
             .catch((error) => {
                 this.dispatchEvent(
@@ -132,6 +136,43 @@ export default class ApexLogAnalyzer extends LightningElement {
 
     // ~12 000 chars ≈ 3 000 tokens, leaving headroom for system prompt + response in a 4 096-token context window
     static MAX_FULL_LOG_CHARS = 12000;
+
+    /**
+     * Fetches the first ~1000 bytes of a log, sends them to Ollama, and updates
+     * the matching row's displayName reactively when the name comes back.
+     * Silently ignores failures so the list always renders even if Ollama is down.
+     */
+    nameLogWithOllama(logId) {
+        getLogSnippet({ logId })
+            .then((snippet) => {
+                const system =
+                    'You are a log labeler. Given the opening lines of a Salesforce Apex debug log, ' +
+                    'respond with ONLY a short label of 4-7 words describing what operation the log captures. ' +
+                    'No punctuation at the end. No explanation. Examples: ' +
+                    '"Too Many SOQL Queries in Loop", "Stack Overflow in Recursive Method", "Callout After DML Statement"';
+                const prompt = 'Label this log:\n' + snippet;
+                return fetch(OLLAMA_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model: OLLAMA_MODEL, system, prompt, stream: false })
+                });
+            })
+            .then((response) => {
+                if (!response || !response.ok) return null;
+                return response.json();
+            })
+            .then((data) => {
+                if (!data?.response) return;
+                const name = data.response.trim().replace(/[.!?]+$/, '');
+                // Reassign the array to ensure LWC detects the change.
+                this.recentLogs = this.recentLogs.map((log) =>
+                    log.logId === logId ? { ...log, displayName: name } : log
+                );
+            })
+            .catch(() => {
+                // Silently ignore — the row keeps its default displayName.
+            });
+    }
 
     /**
      * Scans the full raw log body and returns a deduplicated array of every

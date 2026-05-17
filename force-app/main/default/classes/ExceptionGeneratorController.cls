@@ -30,6 +30,11 @@ public with sharing class ExceptionGeneratorController {
     }
 
     @AuraEnabled(cacheable=false)
+    public static String getLogSnippet(String logId) {
+        return ApexLogService.getLogSnippet(logId);
+    }
+
+    @AuraEnabled(cacheable=false)
     public static void enableTraceFlag() {
         TraceFlagService.enableTraceFlag();
     }

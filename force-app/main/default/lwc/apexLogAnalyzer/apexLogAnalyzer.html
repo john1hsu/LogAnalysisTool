@@ -43,7 +43,7 @@
                     <template for:each={recentLogs} for:item="log">
                         <div key={log.logId} class="slds-grid slds-gutters slds-grid_vertical-align-center slds-m-bottom_x-small">
                             <div class="slds-col">
-                                <span class="slds-text-body_regular">{log.operation}</span>
+                                <span class="slds-text-body_regular">{log.displayName}</span>
                                 <span class="slds-text-color_weak slds-m-left_x-small">{log.formattedDate}</span>
                                 <span class="slds-text-color_weak slds-m-left_x-small">({log.sizeKb} KB)</span>
                             </div>
