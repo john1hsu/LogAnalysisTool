@@ -1,7 +1,7 @@
 <template>
     <section role="dialog" tabindex="-1" aria-modal="true" aria-label="Log Viewer"
         class="slds-modal slds-fade-in-open">
-        <div class="slds-modal__container" style="max-width:92vw;width:92vw;">
+        <div class="slds-modal__container" style="max-width:92vw;width:92vw;overflow:hidden;">
 
             <!-- Header -->
             <header class="slds-modal__header">
@@ -34,20 +34,39 @@
                             Showing first {shownCount} of {totalCount} lines. Switch to Raw View to see the complete log.
                         </div>
                     </template>
-                    <table class="slds-table slds-table_cell-buffer slds-table_bordered" style="width:100%;font-size:0.7rem;">
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_fixed-layout slds-text-body_small" style="width:100%;">
+                        <colgroup>
+                            <col style={col0Style} />
+                            <col style={col1Style} />
+                            <col style={col2Style} />
+                        </colgroup>
                         <thead>
                             <tr class="slds-line-height_reset">
-                                <th style="width:15rem;white-space:nowrap;">Timestamp</th>
-                                <th style="width:20rem;">Event</th>
-                                <th>Detail</th>
+                                <th scope="col" class="slds-text-title_caps slds-cell-wrap" style="position:relative;white-space:normal;word-break:break-all;">
+                                    <div class="slds-truncate" title="Timestamp">Timestamp</div>
+                                    <span data-col="0" onmousedown={handleResizeMouseDown}
+                                        style="position:absolute;right:0;top:0;bottom:0;width:5px;cursor:col-resize;background:rgba(0,0,0,0.15);border-radius:2px;"></span>
+                                </th>
+                                <th scope="col" class="slds-text-title_caps slds-cell-wrap" style="position:relative;white-space:normal;">
+                                    <div class="slds-truncate" title="Event">Event</div>
+                                    <span data-col="1" onmousedown={handleResizeMouseDown}
+                                        style="position:absolute;right:0;top:0;bottom:0;width:5px;cursor:col-resize;background:rgba(0,0,0,0.15);border-radius:2px;"></span>
+                                </th>
+                                <th scope="col" class="slds-text-title_caps slds-cell-wrap" style="white-space:normal;">
+                                    <div class="slds-truncate" title="Detail">Detail</div>
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
                             <template for:each={parsedLines} for:item="line">
-                                <tr key={line.id} style={line.rowStyle}>
-                                    <td style="font-family:monospace;white-space:nowrap;font-size:0.65rem;color:#444;">{line.timestamp}</td>
-                                    <td><span style={line.badgeStyle}>{line.eventType}</span></td>
-                                    <td style="font-family:monospace;word-break:break-all;">{line.detail}</td>
+                                <tr key={line.id} class="slds-hint-parent" style={line.rowStyle}>
+                                    <td class="slds-cell-wrap" data-label="Timestamp"
+                                        style="font-family:var(--lwc-fontFamilyMonospace);word-break:break-all;">{line.timestamp}</td>
+                                    <td class="slds-cell-wrap" data-label="Event">
+                                        <span class="slds-badge" style={line.badgeStyle}>{line.eventType}</span>
+                                    </td>
+                                    <td class="slds-cell-wrap" data-label="Detail"
+                                        style="font-family:var(--lwc-fontFamilyMonospace);white-space:pre-wrap;word-break:break-all;">{line.detail}</td>
                                 </tr>
                             </template>
                         </tbody>
@@ -57,7 +76,7 @@
                 <!-- Raw view -->
                 <template lwc:if={isRawView}>
                     <div class="slds-p-around_medium">
-                        <pre style="white-space:pre-wrap;word-break:break-all;font-size:0.7rem;font-family:monospace;margin:0;">{log.logBody}</pre>
+                        <pre class="slds-text-body_small" style="white-space:pre-wrap;word-break:break-all;font-family:var(--lwc-fontFamilyMonospace);margin:0;">{log.logBody}</pre>
                     </div>
                 </template>
 
