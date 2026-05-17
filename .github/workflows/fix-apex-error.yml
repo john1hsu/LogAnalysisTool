@@ -52,7 +52,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           branch: fix/${{ steps.generate-fix.outputs.fixed_class || 'unknown' }}-${{ github.run_number }}
-          commit-message: 'fix(${{ steps.generate-fix.outputs.fixed_class || inputs.class_names }}): ${{ inputs.error_finding }}'
-          title: 'fix(${{ steps.generate-fix.outputs.fixed_class || inputs.class_names }}): ${{ inputs.error_finding }}'
+          commit-message: '${{ steps.generate-fix.outputs.pr_title }}'
+          title: '${{ steps.generate-fix.outputs.pr_title }}'
           body-path: /tmp/pr-body.md
           labels: ai-generated,apex-fix

@@ -59,7 +59,9 @@ system_prompt = (
     "  3. Identify the single class that needs to change to fix the problem.\n"
     "  4. Implement the correct, production-quality fix.\n"
     "Respond ONLY with valid JSON, no markdown fences, no extra text, in this exact shape:\n"
-    '{"fixed_class": "<class name without .cls>", "fixed_code": "<complete fixed Apex class source>", '
+    '{"fixed_class": "<class name without .cls>", '
+    '"pr_title": "<concise PR title max 72 chars, format: fix(ClassName): short description of what was wrong>", '
+    '"fixed_code": "<complete fixed Apex class source>", '
     '"explanation": "<your own root cause analysis and what you changed>", '
     '"pr_body": "<markdown PR description: root cause, fix summary, before/after comparison>"}'
 )
@@ -99,9 +101,15 @@ except json.JSONDecodeError as e:
     sys.exit(1)
 
 fixed_class = result.get("fixed_class", "").strip()
+pr_title = result.get("pr_title", "").strip()
 fixed_code = result.get("fixed_code", "")
 explanation = result.get("explanation", "")
 pr_body = result.get("pr_body", f"Claude-generated fix for: {ERROR_FINDING}\n\n{explanation}")
+
+# Fall back to a safe generated title if Claude omitted it or it exceeds the limit.
+if not pr_title:
+    pr_title = f"fix({fixed_class}): AI-generated fix"
+pr_title = pr_title[:72]
 
 if not fixed_class:
     print("Claude returned empty fixed_class", file=sys.stderr)
@@ -125,11 +133,12 @@ with open("/tmp/pr-body.md", "w") as f:
     f.write(pr_body)
     f.write("\n\n---\n*This PR was generated automatically by the Log Analysis Tool. Review carefully before merging.*\n")
 
-# Expose the fixed class name as a GitHub Actions output.
+# Expose outputs for use in subsequent GitHub Actions steps.
 github_output = os.environ.get("GITHUB_OUTPUT")
 if github_output:
     with open(github_output, "a") as f:
         f.write(f"fixed_class={fixed_class}\n")
+        f.write(f"pr_title={pr_title}\n")
 
 print(f"Successfully wrote fix to {fixed_path}")
 print(f"Explanation: {explanation}")
