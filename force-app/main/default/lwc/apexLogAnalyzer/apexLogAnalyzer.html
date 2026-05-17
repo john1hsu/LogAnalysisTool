@@ -80,15 +80,19 @@
         <div class="slds-m-top_medium">
             <lightning-card title="Log Observations" icon-name="utility:search">
                 <div class="slds-m-around_medium">
-                    <p><strong>Classes in log:</strong> {findingClassesDisplay}</p>
-                    <p class="slds-m-top_x-small"><strong>Exception:</strong> {findingResult.exception}</p>
+                    <template lwc:if={findingResult.exception}>
+                        <p><strong>Exception:</strong></p>
+                        <pre class="slds-m-top_x-small" style="white-space: pre-wrap; font-size: 0.75rem; background: #f4f4f4; padding: 0.5rem; border-radius: 4px;">{findingResult.exception}</pre>
+                    </template>
                     <template lwc:if={findingResult.stack_trace}>
-                        <p class="slds-m-top_x-small"><strong>Stack Trace:</strong></p>
+                        <p class="slds-m-top_small"><strong>Stack Trace:</strong></p>
                         <pre class="slds-m-top_x-small" style="white-space: pre-wrap; font-size: 0.75rem; background: #f4f4f4; padding: 0.5rem; border-radius: 4px;">{findingResult.stack_trace}</pre>
                     </template>
                     <template lwc:if={findingResult.observations}>
-                        <p class="slds-m-top_x-small"><strong>Other Observations:</strong> {findingResult.observations}</p>
+                        <p class="slds-m-top_small"><strong>Raw Facts:</strong></p>
+                        <pre class="slds-m-top_x-small" style="white-space: pre-wrap; font-size: 0.75rem; background: #f4f4f4; padding: 0.5rem; border-radius: 4px;">{findingResult.observations}</pre>
                     </template>
+                    <p class="slds-m-top_small slds-text-color_weak" style="font-size: 0.75rem;"><strong>Classes in log:</strong> {findingClassesDisplay}</p>
                     <div class="slds-m-top_medium">
                         <lightning-button
                             label="Create Fix PR"
