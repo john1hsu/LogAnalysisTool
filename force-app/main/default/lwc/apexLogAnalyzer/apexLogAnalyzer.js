@@ -146,10 +146,10 @@ export default class ApexLogAnalyzer extends LightningElement {
         getLogSnippet({ logId })
             .then((snippet) => {
                 const system =
-                    'You are a log labeler. Given the opening lines of a Salesforce Apex debug log, ' +
-                    'respond with ONLY a short label of 4-7 words, maximum 60 characters, describing what operation the log captures. ' +
-                    'No punctuation at the end. No explanation. Examples: ' +
-                    '"Too Many SOQL Queries in Loop", "Stack Overflow in Recursive Method", "Callout After DML Statement"';
+                    'You are a log titler. Given the opening lines of a Salesforce Apex debug log, ' +
+                    'respond with ONLY a Title Case title of 3-6 words that names the event, like a newspaper headline. ' +
+                    'No verbs, no punctuation, no articles unless needed. Maximum 50 characters. ' +
+                    'Examples: "Too Many SOQL Queries", "Stack Overflow Error", "Callout After DML", "Null Pointer in Trigger"';
                 const prompt = 'Label this log:\n' + snippet;
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
@@ -163,7 +163,11 @@ export default class ApexLogAnalyzer extends LightningElement {
             })
             .then((data) => {
                 if (!data?.response) return;
-                const name = data.response.trim().replace(/[.!?]+$/, '').slice(0, 60);
+                // Truncate at the last word boundary within 50 chars.
+                let name = data.response.trim().replace(/[.!?,;]+$/, '');
+                if (name.length > 50) {
+                    name = name.slice(0, 50).replace(/\s+\S*$/, '');
+                }
                 // Reassign the array to ensure LWC detects the change.
                 this.recentLogs = this.recentLogs.map((log) =>
                     log.logId === logId ? { ...log, displayName: name } : log
