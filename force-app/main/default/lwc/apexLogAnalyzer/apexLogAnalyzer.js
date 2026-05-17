@@ -28,6 +28,10 @@ export default class ApexLogAnalyzer extends LightningElement {
         return !!this.findingResult;
     }
 
+    get findingClassesDisplay() {
+        return (this.findingResult?.classes ?? []).join(', ');
+    }
+
     handleEnableTrace() {
         enableTraceFlag()
             .then(() => {
@@ -182,8 +186,9 @@ export default class ApexLogAnalyzer extends LightningElement {
                 const system =
                     'You are a Salesforce Apex log analyzer. Analyze the log and identify errors or exceptions. ' +
                     'Respond ONLY with a single JSON object — no markdown fences, no extra text — in this exact shape:\n' +
-                    '{"class": "ApexClassName", "error": "one-line error description", "evidence": "exact log line(s) that show the error", "explanation": "root cause explanation"\n}\n' +
-                    'If no errors are found, respond with: {"class": null, "error": null, "evidence": null, "explanation": "No errors detected."}';
+                    '{"classes": ["ApexClassName1", "ApexClassName2"], "error": "one-line error description", "evidence": "exact log line(s) that show the error", "explanation": "root cause explanation"}\n' +
+                    '"classes" must be an array of every Apex class name you think may be involved in the error (even if uncertain). ' +
+                    'If no errors are found, respond with: {"classes": [], "error": null, "evidence": null, "explanation": "No errors detected."}'
 
                 const prompt = logContent + '\n\nAnalyze this log. Return JSON only.';
 
@@ -222,7 +227,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                     this.analysisResult = data.response;
                     return;
                 }
-                if (!finding.error) {
+                if (!finding.error || !finding.classes?.length) {
                     this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
                 } else {
                     this.findingResult = finding;
@@ -248,7 +253,7 @@ export default class ApexLogAnalyzer extends LightningElement {
         this.prLink = null;
 
         dispatchFixWorkflow({
-            className: this.findingResult.class,
+            classNames: JSON.stringify(this.findingResult.classes),
             errorFinding: this.findingResult.error
         })
             .then((actionsUrl) => {

@@ -34,7 +34,7 @@ public with sharing class GitHubService {
     // PAT is stored server-side in Custom Metadata. Named Credential cannot be used
     // because the token is configured dynamically per deployment.
     @SuppressWarnings('PMD.ApexSuggestUsingNamedCred,PMD.ApexCRUDViolation')
-    public static String dispatchFixWorkflow(String className, String errorFinding) {
+    public static String dispatchFixWorkflow(String classNames, String errorFinding) {
         GitHubSettings settings = getSettings();
 
         if (String.isBlank(settings.pat) || settings.pat == 'REPLACE_WITH_YOUR_GITHUB_PAT') {
@@ -51,7 +51,7 @@ public with sharing class GitHubService {
             '/dispatches';
 
         Map<String, Object> inputs = new Map<String, Object>{
-            'class_name' => className,
+            'class_names' => classNames,
             'error_finding' => errorFinding
         };
         Map<String, Object> body = new Map<String, Object>{
