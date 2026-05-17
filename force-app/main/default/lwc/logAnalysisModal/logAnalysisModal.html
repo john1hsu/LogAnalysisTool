@@ -18,10 +18,10 @@
 
                 <!-- Analyzing spinner -->
                 <template lwc:if={isAnalyzing}>
-                    <div class="slds-align_absolute-center slds-p-around_large slds-grid slds-grid_vertical-align-center slds-grid_align-center">
+                    <div style="position:relative;height:6rem;">
                         <lightning-spinner alternative-text="Analyzing..." size="medium"></lightning-spinner>
-                        <p class="slds-m-left_medium slds-text-color_weak">Analyzing log with {ollamaModel}...</p>
                     </div>
+                    <p class="slds-text-align_center slds-text-color_weak slds-m-top_x-small">Analyzing log with {ollamaModel}...</p>
                 </template>
 
                 <!-- No exception found -->
