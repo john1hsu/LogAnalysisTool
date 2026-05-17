@@ -17,7 +17,7 @@
         </itemInstances>
         <itemInstances>
             <componentInstance>
-                <componentName>c:apexLogAnalyzer</componentName>
+                <componentName>apexLogAnalyzer</componentName>
                 <identifier>c_apexLogAnalyzer</identifier>
             </componentInstance>
         </itemInstances>

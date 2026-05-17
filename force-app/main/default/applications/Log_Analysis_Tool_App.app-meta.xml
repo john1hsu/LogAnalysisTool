@@ -12,6 +12,7 @@
     <isOmniPinnedViewEnabled>false</isOmniPinnedViewEnabled>
     <label>Log Analysis Tool App</label>
     <navType>Standard</navType>
+    <tabs>Log_Analysis_Tool_Console</tabs>
     <tabs>Log_Analysis_Tool_Setup_Page</tabs>
     <uiType>Lightning</uiType>
     <utilityBar>Log_Analysis_Tool_App_UtilityBar</utilityBar>
