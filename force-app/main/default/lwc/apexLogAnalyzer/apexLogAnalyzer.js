@@ -157,9 +157,11 @@ export default class ApexLogAnalyzer extends LightningElement {
             .then((snippet) => {
                 const system =
                     'You are a log titler. Given the opening lines of a Salesforce Apex debug log, ' +
-                    'respond with ONLY a Title Case title of 3-6 words that names the event, like a newspaper headline. ' +
+                    'respond with ONLY a Title Case title of 3-6 words that describes what happened, like a newspaper headline. ' +
+                    'The log may be a successful run or an error — describe what the code actually did, do NOT assume an error. ' +
                     'No verbs, no punctuation, no articles unless needed. Maximum 50 characters. ' +
-                    'Examples: "Too Many SOQL Queries", "Stack Overflow Error", "Callout After DML", "Null Pointer in Trigger"';
+                    'Success examples: "Account List Retrieval", "Order Processing Complete", "Contact Update Trigger", "Batch Job Execution". ' +
+                    'Error examples: "Too Many SOQL Queries", "Stack Overflow Error", "Callout After DML", "Null Pointer in Trigger".';
                 const prompt = 'Label this log:\n' + snippet;
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
