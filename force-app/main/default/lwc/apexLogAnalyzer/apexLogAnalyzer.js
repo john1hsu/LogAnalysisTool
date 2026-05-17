@@ -23,6 +23,7 @@ export default class ApexLogAnalyzer extends LightningElement {
     @track isDispatching = false;
     @track viewedLog = null;  // {operation, formattedDate, logBody} shown in the viewer modal
     @track isLoadingView = false;
+    @track isNamingLogs = false;
 
     get hasViewedLog() {
         return !!this.viewedLog;
@@ -103,6 +104,7 @@ export default class ApexLogAnalyzer extends LightningElement {
 
     handleLoadLogs() {
         this.isLoadingLogs = true;
+        this.isNamingLogs = false;
         this.recentLogs = null;
         this.analysisResult = null;
         this.findingResult = null;
@@ -111,14 +113,22 @@ export default class ApexLogAnalyzer extends LightningElement {
 
         getRecentLogs()
             .then((logs) => {
-                this.recentLogs = logs.map((log) => ({
+                const mapped = logs.map((log) => ({
                     ...log,
                     formattedDate: new Date(log.logDate).toLocaleString(),
                     sizeKb: Math.round(log.logLength / 1024),
-                    displayName: log.operation  // will be replaced by Ollama name
+                    displayName: log.operation
                 }));
-                // Fire naming in parallel — each row updates independently as names arrive.
-                this.recentLogs.forEach((log) => this.nameLogWithOllama(log.logId));
+                this.isLoadingLogs = false;
+                this.isNamingLogs = true;
+                // Wait for all naming requests to settle before showing the card.
+                return Promise.allSettled(
+                    mapped.map((log) =>
+                        this.nameLogWithOllama(log.logId).then((name) => ({ ...log, displayName: name || log.operation }))
+                    )
+                ).then((results) => {
+                    this.recentLogs = results.map((r) => (r.status === 'fulfilled' ? r.value : r.reason));
+                });
             })
             .catch((error) => {
                 this.dispatchEvent(
@@ -131,6 +141,7 @@ export default class ApexLogAnalyzer extends LightningElement {
             })
             .finally(() => {
                 this.isLoadingLogs = false;
+                this.isNamingLogs = false;
             });
     }
 
@@ -138,12 +149,11 @@ export default class ApexLogAnalyzer extends LightningElement {
     static MAX_FULL_LOG_CHARS = 12000;
 
     /**
-     * Fetches the first ~1000 bytes of a log, sends them to Ollama, and updates
-     * the matching row's displayName reactively when the name comes back.
-     * Silently ignores failures so the list always renders even if Ollama is down.
+     * Fetches the first ~1000 bytes of a log, sends them to Ollama, and returns
+     * a Promise that resolves with the generated title string (or null on failure).
      */
     nameLogWithOllama(logId) {
-        getLogSnippet({ logId })
+        return getLogSnippet({ logId })
             .then((snippet) => {
                 const system =
                     'You are a log titler. Given the opening lines of a Salesforce Apex debug log, ' +
@@ -162,20 +172,14 @@ export default class ApexLogAnalyzer extends LightningElement {
                 return response.json();
             })
             .then((data) => {
-                if (!data?.response) return;
-                // Truncate at the last word boundary within 50 chars.
+                if (!data?.response) return null;
                 let name = data.response.trim().replace(/[.!?,;]+$/, '');
                 if (name.length > 50) {
                     name = name.slice(0, 50).replace(/\s+\S*$/, '');
                 }
-                // Reassign the array to ensure LWC detects the change.
-                this.recentLogs = this.recentLogs.map((log) =>
-                    log.logId === logId ? { ...log, displayName: name } : log
-                );
+                return name || null;
             })
-            .catch(() => {
-                // Silently ignore — the row keeps its default displayName.
-            });
+            .catch(() => null);
     }
 
     /**

@@ -36,6 +36,13 @@
         </div>
     </template>
 
+    <template lwc:if={isNamingLogs}>
+        <div class="slds-m-top_small">
+            <lightning-spinner alternative-text="Naming logs..." size="small"></lightning-spinner>
+            <span class="slds-m-left_small">Generating titles with {ollamaModel}...</span>
+        </div>
+    </template>
+
     <template lwc:if={recentLogs}>
         <div class="slds-m-top_medium">
             <lightning-card title="Recent Logs" icon-name="utility:record_lookup">
