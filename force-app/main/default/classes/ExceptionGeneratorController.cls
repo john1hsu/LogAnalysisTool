@@ -25,6 +25,11 @@ public with sharing class ExceptionGeneratorController {
     }
 
     @AuraEnabled(cacheable=false)
+    public static List<ApexLogService.ApexLogSummary> getLogsPage(Integer pageSize, Integer offset) {
+        return ApexLogService.getLogsPage(pageSize, offset);
+    }
+
+    @AuraEnabled(cacheable=false)
     public static ApexLogService.ApexLogResult getLogById(String logId) {
         return ApexLogService.getLogById(logId);
     }

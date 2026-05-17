@@ -1,0 +1,180 @@
+<template>
+    <!-- ── Toolbar ──────────────────────────────────────────────────────── -->
+    <div class="slds-m-bottom_small">
+        <lightning-button
+            label="Enable Trace"
+            variant="success"
+            icon-name="utility:record"
+            onclick={handleEnableTrace}
+        ></lightning-button>
+    </div>
+
+    <!-- ── Initial load spinner ─────────────────────────────────────────── -->
+    <template lwc:if={isLoadingLogs}>
+        <div class="slds-m-top_small">
+            <lightning-spinner alternative-text="Loading logs..." size="small"></lightning-spinner>
+            <span class="slds-m-left_small">Loading logs...</span>
+        </div>
+    </template>
+
+    <!-- ── Naming spinner ───────────────────────────────────────────────── -->
+    <template lwc:if={isNamingLogs}>
+        <div class="slds-m-top_small">
+            <lightning-spinner alternative-text="Generating titles..." size="small"></lightning-spinner>
+            <span class="slds-m-left_small">Generating titles with {ollamaModel}...</span>
+        </div>
+    </template>
+
+    <!-- ── Recent Logs card ──────────────────────────────────────────────── -->
+    <template lwc:if={hasLogs}>
+        <div class="slds-m-top_medium">
+            <lightning-card title="Debug Logs" icon-name="utility:record_lookup">
+                <div class="slds-m-around_medium">
+
+                    <template for:each={recentLogs} for:item="log">
+                        <div key={log.logId}
+                            class="slds-grid slds-gutters slds-grid_vertical-align-center slds-m-bottom_x-small slds-p-bottom_x-small"
+                            style="border-bottom: 1px solid #e0e5ee;">
+
+                            <!-- Status badge + title + meta -->
+                            <div class="slds-col">
+                                <div class="slds-grid slds-grid_vertical-align-center">
+                                    <template lwc:if={log.statusLabel}>
+                                        <span style={log.statusStyle} class="slds-m-right_x-small">{log.statusLabel}</span>
+                                    </template>
+                                    <span class="slds-text-body_regular">{log.displayName}</span>
+                                </div>
+                                <div class="slds-m-top_xx-small">
+                                    <span class="slds-text-color_weak" style="font-size:0.75rem;">{log.formattedDate}</span>
+                                    <span class="slds-text-color_weak slds-m-left_x-small" style="font-size:0.75rem;">·</span>
+                                    <span class="slds-text-color_weak slds-m-left_x-small" style="font-size:0.75rem;">{log.sizeKb} KB</span>
+                                </div>
+                            </div>
+
+                            <!-- Actions -->
+                            <div class="slds-col slds-grow-none">
+                                <lightning-button
+                                    label="View"
+                                    data-log-id={log.logId}
+                                    onclick={handleViewLog}
+                                    disabled={isLoadingView}
+                                ></lightning-button>
+                                <lightning-button
+                                    label="Download"
+                                    data-log-id={log.logId}
+                                    onclick={handleDownloadLog}
+                                    class="slds-m-left_x-small"
+                                ></lightning-button>
+                                <lightning-button
+                                    label="Analyze"
+                                    variant="brand"
+                                    data-log-id={log.logId}
+                                    onclick={handleAnalyzeLog}
+                                    disabled={isAnalyzing}
+                                    class="slds-m-left_x-small"
+                                ></lightning-button>
+                            </div>
+
+                        </div>
+                    </template>
+
+                    <!-- Load More -->
+                    <div class="slds-m-top_small slds-align_absolute-center">
+                        <template lwc:if={isLoadingMore}>
+                            <lightning-spinner alternative-text="Loading more..." size="x-small"></lightning-spinner>
+                            <span class="slds-m-left_x-small slds-text-color_weak" style="font-size:0.8rem;">Loading more...</span>
+                        </template>
+                        <template lwc:if={hasMore}>
+                            <lightning-button
+                                label="Load More"
+                                variant="neutral"
+                                icon-name="utility:chevrondown"
+                                onclick={handleLoadMore}
+                                disabled={isLoadingMore}
+                            ></lightning-button>
+                        </template>
+                    </div>
+
+                </div>
+            </lightning-card>
+        </div>
+    </template>
+
+    <!-- ── Analyze spinner ──────────────────────────────────────────────── -->
+    <template lwc:if={isAnalyzing}>
+        <div class="slds-m-top_small">
+            <lightning-spinner alternative-text="Analyzing log..." size="small"></lightning-spinner>
+            <span class="slds-m-left_small">Analyzing log with {ollamaModel}...</span>
+        </div>
+    </template>
+
+    <!-- ── Plain analysis result (no exception found) ───────────────────── -->
+    <template lwc:if={hasAnalysis}>
+        <div class="slds-m-top_medium">
+            <lightning-card title="Analysis Result" icon-name="utility:check">
+                <div class="slds-m-around_medium slds-text-body_regular">{analysisResult}</div>
+            </lightning-card>
+        </div>
+    </template>
+
+    <!-- ── Log observations (exception found) ───────────────────────────── -->
+    <template lwc:if={hasFinding}>
+        <div class="slds-m-top_medium">
+            <lightning-card title="Log Observations" icon-name="utility:error">
+                <div class="slds-m-around_medium">
+
+                    <template lwc:if={findingResult.exception}>
+                        <p><strong>Exception:</strong></p>
+                        <pre class="slds-m-top_x-small" style="white-space:pre-wrap;font-size:0.75rem;background:#f4f4f4;padding:0.5rem;border-radius:4px;">{findingResult.exception}</pre>
+                    </template>
+
+                    <template lwc:if={findingResult.stack_trace}>
+                        <p class="slds-m-top_small"><strong>Stack Trace:</strong></p>
+                        <pre class="slds-m-top_x-small" style="white-space:pre-wrap;font-size:0.75rem;background:#f4f4f4;padding:0.5rem;border-radius:4px;">{findingResult.stack_trace}</pre>
+                    </template>
+
+                    <template lwc:if={findingResult.observations}>
+                        <p class="slds-m-top_small"><strong>Raw Facts:</strong></p>
+                        <pre class="slds-m-top_x-small" style="white-space:pre-wrap;font-size:0.75rem;background:#f4f4f4;padding:0.5rem;border-radius:4px;">{findingResult.observations}</pre>
+                    </template>
+
+                    <p class="slds-m-top_small slds-text-color_weak" style="font-size:0.75rem;"><strong>Classes in log:</strong> {findingClassesDisplay}</p>
+
+                    <div class="slds-m-top_medium">
+                        <lightning-button
+                            label="Create Fix PR"
+                            variant="brand"
+                            icon-name="utility:github"
+                            onclick={handleCreateFixPr}
+                            disabled={isDispatching}
+                        ></lightning-button>
+                        <template lwc:if={isDispatching}>
+                            <span class="slds-m-left_small">Triggering GitHub Actions...</span>
+                        </template>
+                    </div>
+
+                    <template lwc:if={prLink}>
+                        <div class="slds-m-top_small">
+                            <lightning-icon icon-name="utility:check" size="x-small" variant="success"></lightning-icon>
+                            <span class="slds-m-left_x-small">Workflow triggered — </span>
+                            <a href={prLink} target="_blank" rel="noopener noreferrer">view on GitHub Actions</a>
+                        </div>
+                    </template>
+
+                </div>
+            </lightning-card>
+        </div>
+    </template>
+
+    <!-- ── Log viewer modal ──────────────────────────────────────────────── -->
+    <c-log-viewer-modal lwc:if={hasViewedLog} log={viewedLog} onclose={handleCloseLog}></c-log-viewer-modal>
+
+    <!-- ── View loading spinner ──────────────────────────────────────────── -->
+    <template lwc:if={isLoadingView}>
+        <div class="slds-m-top_small">
+            <lightning-spinner alternative-text="Loading log..." size="small"></lightning-spinner>
+            <span class="slds-m-left_small">Loading log...</span>
+        </div>
+    </template>
+
+</template>

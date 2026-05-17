@@ -41,6 +41,34 @@ public with sharing class ApexLogService {
         return summaries;
     }
 
+    /**
+     * Returns a page of the current user's Apex logs ordered by most recent.
+     * Returns an empty list (not an exception) when no logs are found, so the
+     * caller can distinguish "first page, nothing yet" from an error.
+     */
+    public static List<ApexLogSummary> getLogsPage(Integer pageSize, Integer offset) {
+        List<ApexLog> logs = [
+            SELECT Id, LogUser.Name, LastModifiedDate, Operation, LogLength
+            FROM ApexLog
+            WHERE LogUser.Id = :UserInfo.getUserId()
+            AND LogLength < 5000000
+            ORDER BY LastModifiedDate DESC
+            LIMIT :pageSize
+            OFFSET :offset
+        ];
+        List<ApexLogSummary> summaries = new List<ApexLogSummary>();
+        for (ApexLog log : logs) {
+            ApexLogSummary s = new ApexLogSummary();
+            s.logId = log.Id;
+            s.logUser = log.LogUser.Name;
+            s.logDate = log.LastModifiedDate;
+            s.operation = log.Operation;
+            s.logLength = log.LogLength;
+            summaries.add(s);
+        }
+        return summaries;
+    }
+
     public static ApexLogResult getLogById(String logId) {
         List<ApexLog> logs = [
             SELECT Id, LogUser.Name, LastModifiedDate

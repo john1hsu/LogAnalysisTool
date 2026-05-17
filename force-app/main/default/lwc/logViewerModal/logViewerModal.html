@@ -1,0 +1,80 @@
+<template>
+    <section role="dialog" tabindex="-1" aria-modal="true" aria-label="Log Viewer"
+        class="slds-modal slds-fade-in-open">
+        <div class="slds-modal__container" style="max-width:92vw;width:92vw;">
+
+            <!-- Header -->
+            <header class="slds-modal__header">
+                <button class="slds-button slds-button_icon slds-modal__close" title="Close" onclick={handleClose}>
+                    <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                    <span class="slds-assistive-text">Close</span>
+                </button>
+                <div class="slds-grid slds-grid_vertical-align-center slds-grid_align-spread">
+                    <div>
+                        <h2 class="slds-modal__title">{log.operation}</h2>
+                        <p class="slds-m-top_xx-small" style="font-size:0.75rem;opacity:0.8;">{log.formattedDate}</p>
+                    </div>
+                    <lightning-button
+                        label={toggleLabel}
+                        icon-name={toggleIcon}
+                        variant="neutral"
+                        onclick={handleToggleView}
+                        class="slds-m-left_medium"
+                    ></lightning-button>
+                </div>
+            </header>
+
+            <!-- Body -->
+            <div class="slds-modal__content" style="max-height:70vh;overflow-y:auto;padding:0;">
+
+                <!-- Table view -->
+                <template lwc:if={isTableView}>
+                    <template lwc:if={isTruncated}>
+                        <div style="padding:0.4rem 1rem;background:#fff3e0;font-size:0.75rem;color:#e07b00;border-bottom:1px solid #f0d4a8;">
+                            Showing first {shownCount} of {totalCount} lines. Switch to Raw View to see the complete log.
+                        </div>
+                    </template>
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered" style="width:100%;font-size:0.7rem;">
+                        <thead>
+                            <tr class="slds-line-height_reset">
+                                <th style="width:15rem;white-space:nowrap;">Timestamp</th>
+                                <th style="width:20rem;">Event</th>
+                                <th>Detail</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={parsedLines} for:item="line">
+                                <tr key={line.id} style={line.rowStyle}>
+                                    <td style="font-family:monospace;white-space:nowrap;font-size:0.65rem;color:#444;">{line.timestamp}</td>
+                                    <td><span style={line.badgeStyle}>{line.eventType}</span></td>
+                                    <td style="font-family:monospace;word-break:break-all;">{line.detail}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </template>
+
+                <!-- Raw view -->
+                <template lwc:if={isRawView}>
+                    <div class="slds-p-around_medium">
+                        <pre style="white-space:pre-wrap;word-break:break-all;font-size:0.7rem;font-family:monospace;margin:0;">{log.logBody}</pre>
+                    </div>
+                </template>
+
+            </div>
+
+            <!-- Footer -->
+            <footer class="slds-modal__footer">
+                <lightning-button
+                    label="Copy to Clipboard"
+                    icon-name="utility:copy"
+                    onclick={handleCopy}
+                    class="slds-m-right_x-small"
+                ></lightning-button>
+                <lightning-button label="Close" onclick={handleClose}></lightning-button>
+            </footer>
+
+        </div>
+    </section>
+    <div class="slds-backdrop slds-backdrop_open"></div>
+</template>
