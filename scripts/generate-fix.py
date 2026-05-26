@@ -100,7 +100,7 @@ if "```" in raw:
     inner = raw[fence_start + 3:]
     if inner.startswith("json"):
         inner = inner[4:]
-    fence_end = inner.find("```")
+    fence_end = inner.rfind("```")
     if fence_end != -1:
         inner = inner[:fence_end]
     raw = inner.strip()
