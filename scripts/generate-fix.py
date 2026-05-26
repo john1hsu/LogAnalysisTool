@@ -92,20 +92,19 @@ if message.stop_reason == "max_tokens":
 
 raw = message.content[0].text.strip()
 
-# Extract JSON from the response, handling cases where Claude adds preamble
-# text or markdown fences despite instructions.
-if "```" in raw:
-    # Find the first code fence block (anywhere in the response, not just at start)
-    fence_start = raw.find("```")
-    inner = raw[fence_start + 3:]
-    if inner.startswith("json"):
-        inner = inner[4:]
+# Extract JSON from the response. Claude may wrap it in a ```json fence,
+# may include other ```apex fences before/after it, or may add preamble text.
+# Always prefer the explicit ```json fence; fall back to finding {…}.
+JSON_FENCE = "```json"
+if JSON_FENCE in raw:
+    # Extract the content of the ```json … ``` block specifically.
+    inner = raw[raw.find(JSON_FENCE) + len(JSON_FENCE):]
     fence_end = inner.rfind("```")
     if fence_end != -1:
         inner = inner[:fence_end]
     raw = inner.strip()
 elif not raw.startswith("{"):
-    # No fences but response has preamble — find the outermost JSON object
+    # No ```json fence — find the outermost JSON object by braces.
     start = raw.find("{")
     end = raw.rfind("}")
     if start != -1 and end != -1 and end > start:
