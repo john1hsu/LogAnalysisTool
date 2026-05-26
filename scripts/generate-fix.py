@@ -77,10 +77,18 @@ user_prompt = (
 print(f"Calling Claude with {len(found_classes)} class(es)...")
 message = client.messages.create(
     model="claude-opus-4-5",
-    max_tokens=4096,
+    max_tokens=8192,
     messages=[{"role": "user", "content": user_prompt}],
     system=system_prompt,
 )
+
+if message.stop_reason == "max_tokens":
+    print(
+        "Error: Claude response was truncated (hit max_tokens limit). "
+        "The Apex class may be too large to fix in a single response.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
 
 raw = message.content[0].text.strip()
 
