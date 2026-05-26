@@ -84,14 +84,24 @@ message = client.messages.create(
 
 raw = message.content[0].text.strip()
 
-# Strip markdown fences if the model added them despite instructions.
-if raw.startswith("```"):
-    raw = raw.split("```", 2)[1]
-    if raw.startswith("json"):
-        raw = raw[4:]
-    if "```" in raw:
-        raw = raw[:raw.rfind("```")]
-    raw = raw.strip()
+# Extract JSON from the response, handling cases where Claude adds preamble
+# text or markdown fences despite instructions.
+if "```" in raw:
+    # Find the first code fence block (anywhere in the response, not just at start)
+    fence_start = raw.find("```")
+    inner = raw[fence_start + 3:]
+    if inner.startswith("json"):
+        inner = inner[4:]
+    fence_end = inner.find("```")
+    if fence_end != -1:
+        inner = inner[:fence_end]
+    raw = inner.strip()
+elif not raw.startswith("{"):
+    # No fences but response has preamble — find the outermost JSON object
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        raw = raw[start : end + 1].strip()
 
 try:
     result = json.loads(raw)

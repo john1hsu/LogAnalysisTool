@@ -169,7 +169,7 @@ export default class LogAnalyzerConsole extends LightningElement {
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ model: OLLAMA_MODEL, system, prompt: 'Log facts:\n' + summary, stream: false })
+                    body: JSON.stringify({ model: OLLAMA_MODEL, system, prompt: 'Log facts:\n' + summary, stream: false, options: { num_thread: 10 } })
                 }).then((response) => {
                     if (!response || !response.ok) return { name: null, hasError: hasFatalError };
                     return response.json().then((data) => {

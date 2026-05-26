@@ -188,7 +188,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                 return fetch(OLLAMA_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ model: OLLAMA_MODEL, system, prompt, stream: false })
+                    body: JSON.stringify({ model: OLLAMA_MODEL, system, prompt, stream: false, options: { num_thread: 10 } })
                 });
             })
             .then((response) => {

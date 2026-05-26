@@ -125,7 +125,8 @@ export default class LogAnalysisModal extends LightningElement {
                         model: OLLAMA_MODEL,
                         system,
                         prompt: logContent + '\n\nExtract the exception, stack trace, and raw facts. Output JSON only.',
-                        stream: false
+                        stream: false,
+                        options: { num_thread: 10 }
                     })
                 }).catch((fetchError) => {
                     throw new Error(
