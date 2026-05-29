@@ -1,8 +1,9 @@
 public with sharing class BedrockService {
     private static final String NAMED_CRED = 'callout:Bedrock_API';
     // Claude Sonnet 4.6 is only available via a cross-Region inference profile,
-    // not a base model ID. 'us.' routes within us-east-1/us-east-2/us-west-2.
-    private static final String MODEL_ID = 'us.anthropic.claude-sonnet-4-6';
+    // not a base model ID. 'global.' routes across all supported commercial
+    // regions for the widest on-demand capacity (mitigates 503 errors).
+    private static final String MODEL_ID = 'global.anthropic.claude-sonnet-4-6';
     private static final String ANTHROPIC_VERSION = 'bedrock-2023-05-31';
     private static final Integer DEFAULT_MAX_TOKENS = 1024;
 
