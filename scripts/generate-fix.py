@@ -13,7 +13,7 @@ import anthropic
 CLASS_NAMES_JSON = os.environ["CLASS_NAMES"]
 ERROR_FINDING = os.environ["ERROR_FINDING"]
 
-# Parse the JSON array from Ollama; fall back to treating it as a single class name.
+# Parse the JSON array from Bedrock; fall back to treating it as a single class name.
 try:
     candidate_names = json.loads(CLASS_NAMES_JSON)
     if not isinstance(candidate_names, list):
@@ -21,7 +21,7 @@ try:
 except json.JSONDecodeError:
     candidate_names = [CLASS_NAMES_JSON.strip()]
 
-print(f"Candidate classes from Ollama: {candidate_names}")
+print(f"Candidate classes from Bedrock: {candidate_names}")
 
 # Load every candidate class that actually exists on disk.
 found_classes = {}

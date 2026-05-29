@@ -2,9 +2,9 @@ import { LightningElement, api, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 import getLogById from '@salesforce/apex/ExceptionGeneratorController.getLogById';
 import dispatchFixWorkflow from '@salesforce/apex/GitHubController.dispatchFixWorkflow';
+import generate from '@salesforce/apex/BedrockController.generate';
 
-const OLLAMA_ENDPOINT = 'http://localhost:11435/api/generate';
-const OLLAMA_MODEL = 'llama3.2:3b';
+const BEDROCK_MODEL = 'Claude Sonnet 4.6';
 const MAX_FULL_LOG_CHARS = 12000;
 
 export default class LogAnalysisModal extends LightningElement {
@@ -29,7 +29,7 @@ export default class LogAnalysisModal extends LightningElement {
     }
     get logId() { return this._logId; }
 
-    get ollamaModel() { return OLLAMA_MODEL; }
+    get bedrockModel() { return BEDROCK_MODEL; }
     get hasFinding() { return !!this.findingResult; }
     get hasAnalysisResult() { return !this.isAnalyzing && !!this.analysisResult; }
     get findingClassesDisplay() { return this.logClassNames.join(', '); }
@@ -70,7 +70,7 @@ export default class LogAnalysisModal extends LightningElement {
         return logBody.split('\n').filter((line) => ERROR_PATTERN.test(line)).join('\n');
     }
 
-    parseOllamaJson(raw) {
+    parseBedrockJson(raw) {
         let text = raw.trim();
         if (text.startsWith('```')) {
             const parts = text.split('```');
@@ -101,7 +101,7 @@ export default class LogAnalysisModal extends LightningElement {
                     if (!errorLines) {
                         this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
                         this.isAnalyzing = false;
-                        return Promise.resolve(null);
+                        return null;
                     }
                     logContent = 'KEY LOG LINES (log was too large to send in full — error lines extracted):\n' + errorLines;
                 }
@@ -118,39 +118,19 @@ export default class LogAnalysisModal extends LightningElement {
                     '{"exception":"System.LimitException: Too many SOQL queries: 101","stack_trace":"Class.MyService.doWork: line 42\\nClass.MyController.run: line 10","observations":"- SOQL queries: 101 of 100\\n- Line 42: MyService.doWork\\n- Line 10: MyController.run"}\n' +
                     'If no exception is found: {"exception":null,"stack_trace":null,"observations":"No exception found."}';
 
-                return fetch(OLLAMA_ENDPOINT, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        model: OLLAMA_MODEL,
-                        system,
-                        prompt: logContent + '\n\nExtract the exception, stack trace, and raw facts. Output JSON only.',
-                        stream: false,
-                        options: { num_thread: 10 }
-                    })
-                }).catch((fetchError) => {
-                    throw new Error(
-                        `Network error connecting to Ollama at ${OLLAMA_ENDPOINT}: ${fetchError.message}. ` +
-                        'Ensure Ollama is running and the proxy is started with: npm run ollama:proxy'
-                    );
+                return generate({
+                    systemPrompt: system,
+                    prompt: logContent + '\n\nExtract the exception, stack trace, and raw facts. Output JSON only.',
+                    maxTokens: 1024
                 });
             })
-            .then((response) => {
-                if (response === null) return null;
-                if (!response.ok) {
-                    return response.text().then((body) => {
-                        throw new Error(`Ollama returned HTTP ${response.status}: ${body}`);
-                    });
-                }
-                return response.json();
-            })
-            .then((data) => {
-                if (data === null) return;
+            .then((text) => {
+                if (text === null || text === undefined) return;
                 let finding;
                 try {
-                    finding = this.parseOllamaJson(data.response);
+                    finding = this.parseBedrockJson(text);
                 } catch {
-                    this.analysisResult = data.response;
+                    this.analysisResult = text;
                     return;
                 }
                 if (!finding.exception) {

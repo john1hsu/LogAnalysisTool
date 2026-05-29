@@ -1,59 +1,41 @@
 # Log Analysis Tool
 
-A Salesforce DX application for triggering, capturing, and AI-analyzing Apex exceptions using a local Ollama instance.
+A Salesforce DX application for triggering, capturing, and AI-analyzing Apex exceptions using Amazon Bedrock (Anthropic Claude). All AI calls run server-side in Apex via an AWS Signature V4 Named Credential — no local services or browser workarounds are required.
 
 ## Prerequisites
 
 - [Salesforce CLI](https://developer.salesforce.com/docs/atlas.en-us.sfdx_setup.meta/sfdx_setup/sfdx_setup_intro.htm)
-- [Node.js](https://nodejs.org/) (v18+)
-- [Ollama](https://ollama.com/) installed locally
-- Google Chrome (required — Safari blocks HTTP localhost calls from HTTPS pages)
+- [Node.js](https://nodejs.org/) (v18+) — for development tooling only
+- An AWS account with Amazon Bedrock access and the Anthropic Claude model enabled
 
-## Local Services Setup
+## Amazon Bedrock Setup
 
-Two local services must be running whenever you use the Log Analysis Tool in the org.
+AI analysis is performed by calling Amazon Bedrock from Apex through the `Bedrock_API` Named Credential, which is authenticated with AWS Signature V4. After deploying the metadata, configure the credential once in Setup.
 
-### 1. Ollama
+### 1. Enable Bedrock model access
 
-Ollama must be started from a terminal (not the menubar app) so the `OLLAMA_ORIGINS` environment variable is respected.
+This tool uses **Anthropic Claude Sonnet 4.6**, which on Bedrock is invoked through a US cross-Region inference profile (`us.anthropic.claude-sonnet-4-6`) rather than a base model ID. Serverless models are auto-enabled per AWS account, so access is governed by IAM — ensure the IAM user/role has `bedrock:InvokeModel` on both the inference profile and the underlying foundation model in the destination regions (`us-east-1`, `us-east-2`, `us-west-2`). For Anthropic models, also submit the one-time first-time-use form via the Bedrock console playground before the first call.
 
-```bash
-OLLAMA_ORIGINS="https://boozallenhamiltion-dev-ed.develop.my.salesforce.com,https://boozallenhamiltion-dev-ed.develop.lightning.force.com" ollama serve
-```
+### 2. Configure the External Credential
 
-On first use, pull the model:
+1. Go to **Setup → Named Credentials → External Credentials** and open **Bedrock API**.
+2. Under the `BedrockPrincipal` principal, add the AWS authentication parameters:
+   - **AWS Access Key ID**
+   - **AWS Secret Access Key**
+   - Region: `us-east-1`
+   - Service: `bedrock`
+3. The `Bedrock API` Named Credential is preconfigured with endpoint `https://bedrock-runtime.us-east-1.amazonaws.com` and will sign requests automatically.
 
-```bash
-ollama pull llama3.2:3b
-```
+### 3. Assign permission sets
 
-Verify Ollama is running:
+Assign both permission sets to users of the tool:
 
-```bash
-curl -s http://localhost:11434/api/tags
-```
-
-### 2. Ollama CORS Proxy
-
-Chrome blocks direct `https → http://localhost` requests due to the Private Network Access policy. The included proxy adds the required `Access-Control-Allow-Private-Network: true` header and forwards traffic to Ollama.
-
-The proxy listens on port `11435` and forwards to Ollama on port `11434`.
-
-```bash
-npm run ollama:proxy
-```
-
-Verify the proxy is working:
-
-```bash
-curl -s http://localhost:11435/api/generate \
-  -X POST -H 'Content-Type: application/json' \
-  -d '{"model":"llama3.2:3b","prompt":"hello","stream":false}' | head -c 100
-```
+- **Log Analysis Tool User** — app/tab visibility plus Apex access to `BedrockController`/`BedrockService`.
+- **Log Analysis Tool API Access** — grants the `Bedrock_API-BedrockPrincipal` external credential principal access (and the Tooling API principal).
 
 ## Using the Log Analysis Tool
 
-Once both local services are running, open the org in Chrome and navigate to the **Log Analysis Tool Setup** app page.
+Open the org and navigate to the **Log Analysis Tool Setup** app page.
 
 The component provides the following buttons in order:
 
@@ -63,7 +45,7 @@ The component provides the following buttons in order:
 | **Trigger CPU Limit Error** | Runs an infinite loop to produce a `System.LimitException: Apex CPU time limit exceeded` log. |
 | **Trigger Too Many SOQL Queries** | Executes 101 SOQL queries to produce a `System.LimitException: Too many SOQL queries` log. |
 | **Download Log** | Fetches the most recent Apex log and downloads it as a Markdown file. |
-| **Analyze Log** | Fetches the most recent Apex log and sends it to the local Ollama instance for AI analysis. |
+| **Analyze Log** | Fetches the most recent Apex log and sends it to Amazon Bedrock (Claude) for AI analysis. |
 
 ### Typical workflow
 
@@ -79,15 +61,17 @@ force-app/main/default/
 │   ├── ExceptionGeneratorController.cls   # @AuraEnabled entry points
 │   ├── ExceptionGeneratorService.cls      # Exception trigger logic
 │   ├── ApexLogService.cls                 # Tooling API log retrieval
-│   └── TraceFlagService.cls               # Tooling API trace flag management
+│   ├── TraceFlagService.cls               # Tooling API trace flag management
+│   ├── BedrockController.cls              # @AuraEnabled Bedrock entry point
+│   └── BedrockService.cls                 # Amazon Bedrock (Claude) callout
 ├── lwc/
 │   └── cpuLimitTrigger/                   # Main UI component
 ├── namedCredentials/
-│   └── LogAnalysisToolAPI.namedCredential-meta.xml
+│   ├── LogAnalysisToolAPI.namedCredential-meta.xml
+│   └── Bedrock_API.namedCredential-meta.xml
 └── externalCredentials/
-    └── LogAnalysisToolAPI.externalCredential-meta.xml
-scripts/
-└── ollama-proxy.js                        # Local CORS proxy for Ollama
+    ├── LogAnalysisToolAPI.externalCredential-meta.xml
+    └── Bedrock_API.externalCredential-meta.xml
 ```
 
 ## Named Credential Setup

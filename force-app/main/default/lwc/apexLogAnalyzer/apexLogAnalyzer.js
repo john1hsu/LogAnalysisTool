@@ -7,9 +7,9 @@ import getRecentLogs from '@salesforce/apex/ExceptionGeneratorController.getRece
 import getLogById from '@salesforce/apex/ExceptionGeneratorController.getLogById';
 import getLogSnippet from '@salesforce/apex/ExceptionGeneratorController.getLogSnippet';
 import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enableTraceFlag';
+import generate from '@salesforce/apex/BedrockController.generate';
 
-const OLLAMA_ENDPOINT = 'http://localhost:11435/api/generate';
-const OLLAMA_MODEL = 'llama3.2:3b';
+const BEDROCK_MODEL = 'Claude Sonnet 4.6';
 
 export default class ApexLogAnalyzer extends LightningElement {
     @track isLoadingLogs = false;
@@ -28,8 +28,8 @@ export default class ApexLogAnalyzer extends LightningElement {
         return !!this.analyzedLogId;
     }
 
-    get ollamaModel() {
-        return OLLAMA_MODEL;
+    get bedrockModel() {
+        return BEDROCK_MODEL;
     }
 
     handleEnableTrace() {
@@ -115,7 +115,7 @@ export default class ApexLogAnalyzer extends LightningElement {
                 // Wait for all naming requests to settle before showing the card.
                 return Promise.allSettled(
                     mapped.map((log) =>
-                        this.nameLogWithOllama(log.logId, log.operation).then((name) => ({ ...log, displayName: name || log.operation }))
+                        this.nameLog(log.logId, log.operation).then((name) => ({ ...log, displayName: name || log.operation }))
                     )
                 ).then((results) => {
                     this.recentLogs = results.map((r) => (r.status === 'fulfilled' ? r.value : r.reason));
@@ -169,10 +169,10 @@ export default class ApexLogAnalyzer extends LightningElement {
 
     /**
      * Fetches the first ~1000 bytes of a log, extracts key signals, and asks
-     * Ollama to produce a short title based on structured facts — not raw bytes.
+     * Bedrock to produce a short title based on structured facts — not raw bytes.
      * Returns a Promise resolving to the title string or null on failure.
      */
-    nameLogWithOllama(logId, operation) {
+    nameLog(logId, operation) {
         return getLogSnippet({ logId })
             .then((snippet) => {
                 const summary = this.buildLogSummary(snippet, operation || '');
@@ -185,19 +185,11 @@ export default class ApexLogAnalyzer extends LightningElement {
                     'Success examples: "Recent Log Retrieval", "Contact Trigger Execution", "Batch Job Complete". ' +
                     'Error examples: "Too Many SOQL Queries", "Stack Overflow Error", "Callout After DML".';
                 const prompt = 'Log facts:\n' + summary;
-                return fetch(OLLAMA_ENDPOINT, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ model: OLLAMA_MODEL, system, prompt, stream: false, options: { num_thread: 10 } })
-                });
+                return generate({ systemPrompt: system, prompt, maxTokens: 64 });
             })
-            .then((response) => {
-                if (!response || !response.ok) return null;
-                return response.json();
-            })
-            .then((data) => {
-                if (!data?.response) return null;
-                let name = data.response.trim().replace(/[.!?,;]+$/, '');
+            .then((text) => {
+                if (!text) return null;
+                let name = text.trim().replace(/[.!?,;]+$/, '');
                 if (name.length > 50) {
                     name = name.slice(0, 50).replace(/\s+\S*$/, '');
                 }

@@ -4,9 +4,9 @@ import getLogsPage from '@salesforce/apex/ExceptionGeneratorController.getLogsPa
 import getLogById from '@salesforce/apex/ExceptionGeneratorController.getLogById';
 import getLogSnippet from '@salesforce/apex/ExceptionGeneratorController.getLogSnippet';
 import enableTraceFlag from '@salesforce/apex/ExceptionGeneratorController.enableTraceFlag';
+import generate from '@salesforce/apex/BedrockController.generate';
 
-const OLLAMA_ENDPOINT = 'http://localhost:11435/api/generate';
-const OLLAMA_MODEL = 'llama3.2:3b';
+const BEDROCK_MODEL = 'Claude Sonnet 4.6';
 const PAGE_SIZE = 10;
 
 const BADGE_ERROR = 'background:#c23934;color:white;border-radius:4px;padding:1px 8px;font-size:0.7rem;font-weight:700';
@@ -26,7 +26,7 @@ export default class LogAnalyzerConsole extends LightningElement {
     @track analyzedLogId = null;
     @track analyzedLogMeta = null;
 
-    get ollamaModel() { return OLLAMA_MODEL; }
+    get bedrockModel() { return BEDROCK_MODEL; }
     get hasViewedLog() { return !!this.viewedLog; }
     get hasAnalyzedLog() { return !!this.analyzedLogId; }
     get hasLogs() { return this.recentLogs && this.recentLogs.length > 0; }
@@ -115,7 +115,7 @@ export default class LogAnalyzerConsole extends LightningElement {
         };
     }
 
-    // ─── Ollama naming ───────────────────────────────────────────────────────
+    // ─── Bedrock naming ──────────────────────────────────────────────────────
 
     /**
      * Parses the first ~1000 bytes of a log to extract a structured summary and
@@ -166,19 +166,13 @@ export default class LogAnalyzerConsole extends LightningElement {
                     'No verbs, no punctuation, no articles unless needed. Maximum 50 characters. ' +
                     'Success examples: "Recent Log Retrieval", "Contact Trigger Execution", "Batch Job Complete". ' +
                     'Error examples: "Too Many SOQL Queries", "Stack Overflow Error", "Callout After DML".';
-                return fetch(OLLAMA_ENDPOINT, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ model: OLLAMA_MODEL, system, prompt: 'Log facts:\n' + summary, stream: false, options: { num_thread: 10 } })
-                }).then((response) => {
-                    if (!response || !response.ok) return { name: null, hasError: hasFatalError };
-                    return response.json().then((data) => {
-                        if (!data?.response) return { name: null, hasError: hasFatalError };
-                        let name = data.response.trim().replace(/[.!?,;]+$/, '');
+                return generate({ systemPrompt: system, prompt: 'Log facts:\n' + summary, maxTokens: 64 })
+                    .then((text) => {
+                        if (!text) return { name: null, hasError: hasFatalError };
+                        let name = text.trim().replace(/[.!?,;]+$/, '');
                         if (name.length > 50) name = name.slice(0, 50).replace(/\s+\S*$/, '');
                         return { name: name || null, hasError: hasFatalError };
                     });
-                });
             })
             .catch(() => ({ name: null, hasError: null }));
     }

@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       error_finding:
-        description: 'Short description of the error identified by Ollama'
+        description: 'Short description of the error identified by Bedrock'
         required: true
         type: string
 

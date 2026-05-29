@@ -6,4 +6,8 @@
         <enabled>true</enabled>
         <externalCredentialPrincipal>LogAnalysisToolAPI-LogAnalysisToolAPIUser</externalCredentialPrincipal>
     </externalCredentialPrincipalAccesses>
+    <externalCredentialPrincipalAccesses>
+        <enabled>true</enabled>
+        <externalCredentialPrincipal>Bedrock_API-BedrockPrincipal</externalCredentialPrincipal>
+    </externalCredentialPrincipalAccesses>
 </PermissionSet>
