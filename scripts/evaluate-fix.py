@@ -16,6 +16,49 @@ EVALUATION_MARKDOWN_PATH = Path("/tmp/evaluation.md")
 GENERATED_FIX_PATH = Path("/tmp/generated-fix.json")
 ORIGINAL_CLASS_PATH = Path("/tmp/original-fixed-class.cls")
 MECHANICAL_CHECKS_PATH = Path("/tmp/mechanical-checks.md")
+EVALUATION_TOOL = {
+    "name": "submit_fix_evaluation",
+    "description": "Submit a structured evaluation of whether the generated Apex fix likely resolves the issue.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "likely_fixes_issue": {
+                "type": "boolean",
+                "description": "Whether the diff plausibly fixes the observed error.",
+            },
+            "confidence": {
+                "type": "number",
+                "description": "Confidence from 0.0 to 1.0.",
+            },
+            "reasoning": {
+                "type": "string",
+                "description": "Concise causal reasoning for the judgment.",
+            },
+            "risks": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Concrete remaining risks or concerns.",
+            },
+            "missing_tests": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Tests that would increase confidence in the fix.",
+            },
+            "recommended_action": {
+                "type": "string",
+                "description": "Recommended reviewer action. Use open_pr for advisory review.",
+            },
+        },
+        "required": [
+            "likely_fixes_issue",
+            "confidence",
+            "reasoning",
+            "risks",
+            "missing_tests",
+            "recommended_action",
+        ],
+    },
+}
 
 
 def extract_json(raw):
@@ -126,15 +169,8 @@ def build_prompt(error_finding, generated_fix, original_code, fixed_code, diff, 
         f"Fixed Apex class:\n```apex\n{fixed_code}\n```\n\n"
         f"Git diff:\n```diff\n{diff}\n```\n\n"
         f"Mechanical checks:\n{mechanical_checks or '(No mechanical checks provided.)'}\n\n"
-        "Return ONLY valid JSON in this exact shape:\n"
-        "{"
-        '"likely_fixes_issue": true, '
-        '"confidence": 0.82, '
-        '"reasoning": "Explain whether the diff addresses the observed root cause.", '
-        '"risks": ["Concrete remaining risks or why the selected class may be wrong."], '
-        '"missing_tests": ["Tests that would prove this fix."], '
-        '"recommended_action": "open_pr"'
-        "}"
+        "Use the submit_fix_evaluation tool exactly once. Use recommended_action=open_pr because this "
+        "evaluation is advisory and should not block PR creation."
     )
 
 
@@ -148,15 +184,21 @@ def evaluate_with_claude(prompt):
         system=(
             "You are an independent Salesforce Apex reviewer evaluating an AI-generated bug fix. "
             "Your job is to decide whether the generated diff likely fixes the specific observed issue. "
-            "Be skeptical, concrete, and concise. Respond only with valid JSON."
+            "Be skeptical, concrete, and concise. Use the submit_fix_evaluation tool."
         ),
         messages=[{"role": "user", "content": prompt}],
+        tools=[EVALUATION_TOOL],
+        tool_choice={"type": "tool", "name": "submit_fix_evaluation"},
     )
 
     if message.stop_reason == "max_tokens":
         raise RuntimeError("Evaluator response was truncated.")
 
-    return message.content[0].text
+    for block in message.content:
+        if getattr(block, "type", None) == "tool_use" and getattr(block, "name", None) == "submit_fix_evaluation":
+            return block.input
+
+    raise RuntimeError("Evaluator did not call submit_fix_evaluation.")
 
 
 def fallback_evaluation(error):
@@ -202,8 +244,7 @@ def main():
             diff,
             mechanical_checks,
         )
-        raw = evaluate_with_claude(prompt)
-        evaluation = normalize_evaluation(json.loads(extract_json(raw)))
+        evaluation = normalize_evaluation(evaluate_with_claude(prompt))
     except Exception as e:
         print(f"Evaluator warning: {e}", file=sys.stderr)
         evaluation = fallback_evaluation(e)

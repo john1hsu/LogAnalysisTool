@@ -49,6 +49,37 @@ classes_section = "\n\n".join(
 
 client = anthropic.Anthropic()
 
+FIX_TOOL = {
+    "name": "submit_apex_fix",
+    "description": "Submit the selected Apex class fix and PR metadata.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "fixed_class": {
+                "type": "string",
+                "description": "Class name without .cls extension.",
+            },
+            "pr_title": {
+                "type": "string",
+                "description": "Concise PR title, max 72 chars, formatted like fix(ClassName): short description.",
+            },
+            "fixed_code": {
+                "type": "string",
+                "description": "Complete fixed Apex class source.",
+            },
+            "explanation": {
+                "type": "string",
+                "description": "Root cause analysis and summary of the change.",
+            },
+            "pr_body": {
+                "type": "string",
+                "description": "Markdown PR description with root cause, fix summary, and before/after comparison.",
+            },
+        },
+        "required": ["fixed_class", "pr_title", "fixed_code", "explanation", "pr_body"],
+    },
+}
+
 system_prompt = (
     "You are a senior Salesforce Apex engineer conducting a code review and bug fix. "
     "You will receive raw factual observations extracted from a debug log by an automated tool, "
@@ -59,12 +90,7 @@ system_prompt = (
     "  2. Determine the true root cause by reasoning from the code and the observations together.\n"
     "  3. Identify the single class that needs to change to fix the problem.\n"
     "  4. Implement the correct, production-quality fix.\n"
-    "Respond ONLY with valid JSON, no markdown fences, no extra text, in this exact shape:\n"
-    '{"fixed_class": "<class name without .cls>", '
-    '"pr_title": "<concise PR title max 72 chars, format: fix(ClassName): short description of what was wrong>", '
-    '"fixed_code": "<complete fixed Apex class source>", '
-    '"explanation": "<your own root cause analysis and what you changed>", '
-    '"pr_body": "<markdown PR description: root cause, fix summary, before/after comparison>"}'
+    "Use the submit_apex_fix tool exactly once with the complete fixed Apex source and PR metadata."
 )
 
 user_prompt = (
@@ -72,7 +98,7 @@ user_prompt = (
     f"{ERROR_FINDING}\n\n"
     f"Apex class sources from the same log run:\n\n{classes_section}\n\n"
     "Investigate the code, determine the actual root cause, and fix it. "
-    "Return the complete fixed class source in fixed_code and the class name (without .cls) in fixed_class."
+    "Submit the complete fixed class source in fixed_code and the class name (without .cls) in fixed_class."
 )
 
 print(f"Calling Claude with {len(found_classes)} class(es)...")
@@ -81,6 +107,8 @@ message = client.messages.create(
     max_tokens=8192,
     messages=[{"role": "user", "content": user_prompt}],
     system=system_prompt,
+    tools=[FIX_TOOL],
+    tool_choice={"type": "tool", "name": "submit_apex_fix"},
 )
 
 if message.stop_reason == "max_tokens":
@@ -91,31 +119,15 @@ if message.stop_reason == "max_tokens":
     )
     sys.exit(1)
 
-raw = message.content[0].text.strip()
+result = None
+for block in message.content:
+    if getattr(block, "type", None) == "tool_use" and getattr(block, "name", None) == "submit_apex_fix":
+        result = block.input
+        break
 
-# Extract JSON from the response. Claude may wrap it in a ```json fence,
-# may include other ```apex fences before/after it, or may add preamble text.
-# Always prefer the explicit ```json fence; fall back to finding {…}.
-JSON_FENCE = "```json"
-if JSON_FENCE in raw:
-    # Extract the content of the ```json … ``` block specifically.
-    inner = raw[raw.find(JSON_FENCE) + len(JSON_FENCE):]
-    fence_end = inner.find("```")
-    if fence_end != -1:
-        inner = inner[:fence_end]
-    raw = inner.strip()
-elif not raw.startswith("{"):
-    # No ```json fence — find the outermost JSON object by braces.
-    start = raw.find("{")
-    end = raw.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        raw = raw[start : end + 1].strip()
-
-try:
-    result = json.loads(raw)
-except json.JSONDecodeError as e:
-    print(f"Failed to parse Claude response as JSON: {e}", file=sys.stderr)
-    print(f"Raw response:\n{raw}", file=sys.stderr)
+if not result:
+    print("Claude did not call submit_apex_fix with the generated fix.", file=sys.stderr)
+    print(f"Raw response:\n{message.content}", file=sys.stderr)
     sys.exit(1)
 
 fixed_class = result.get("fixed_class", "").strip()
