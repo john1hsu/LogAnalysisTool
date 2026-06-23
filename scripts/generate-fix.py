@@ -5,9 +5,10 @@ exist on disk, sends them all to Claude to identify the root cause and generate 
 writes the fixed code back in place, and writes a PR description to /tmp/pr-body.md.
 """
 
+import json
 import os
 import sys
-import json
+
 import anthropic
 
 CLASS_NAMES_JSON = os.environ["CLASS_NAMES"]
@@ -99,7 +100,7 @@ JSON_FENCE = "```json"
 if JSON_FENCE in raw:
     # Extract the content of the ```json … ``` block specifically.
     inner = raw[raw.find(JSON_FENCE) + len(JSON_FENCE):]
-    fence_end = inner.rfind("```")
+    fence_end = inner.find("```")
     if fence_end != -1:
         inner = inner[:fence_end]
     raw = inner.strip()
@@ -139,6 +140,27 @@ fixed_path = f"force-app/main/default/classes/{fixed_class}.cls"
 if not os.path.exists(fixed_path):
     print(f"Error: Claude returned fixed_class '{fixed_class}' but {fixed_path} does not exist", file=sys.stderr)
     sys.exit(1)
+
+with open(fixed_path, "r") as f:
+    original_fixed_code = f.read()
+
+with open("/tmp/original-fixed-class.cls", "w") as f:
+    f.write(original_fixed_code)
+
+with open("/tmp/generated-fix.json", "w") as f:
+    json.dump(
+        {
+            "fixed_class": fixed_class,
+            "fixed_path": fixed_path,
+            "pr_title": pr_title,
+            "explanation": explanation,
+            "pr_body": pr_body,
+            "candidate_classes": candidate_names,
+        },
+        f,
+        indent=2,
+    )
+    f.write("\n")
 
 with open(fixed_path, "w") as f:
     f.write(fixed_code)

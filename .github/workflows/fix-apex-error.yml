@@ -40,12 +40,48 @@ jobs:
           ERROR_FINDING: ${{ inputs.error_finding }}
         run: python scripts/generate-fix.py
 
+      - name: Run mechanical checks
+        run: |
+          {
+            echo "### git diff --check"
+            if git diff --check; then
+              echo "Passed."
+            else
+              echo "Failed. Review whitespace or conflict marker warnings above."
+            fi
+
+            echo
+            echo "### conflict marker scan"
+            if git grep -n -E '^(<<<<<<<|=======|>>>>>>>)' -- force-app/main/default/classes; then
+              echo "Failed. Conflict markers were found."
+            else
+              echo "Passed."
+            fi
+          } > /tmp/mechanical-checks.md
+
+      - name: Evaluate generated fix
+        id: evaluate-fix
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ERROR_FINDING: ${{ inputs.error_finding }}
+        run: python scripts/evaluate-fix.py
+
+      - name: Append evaluation to PR body
+        run: |
+          {
+            echo
+            cat /tmp/evaluation.md
+          } >> /tmp/pr-body.md
+
       - name: Create labels if missing
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh label create "ai-generated" --color "0075ca" --description "Created by AI" 2>/dev/null || true
-          gh label create "apex-fix"     --color "e4e669" --description "Apex code fix"  2>/dev/null || true
+          gh label create "ai-generated"      --color "0075ca" --description "Created by AI" 2>/dev/null || true
+          gh label create "apex-fix"          --color "e4e669" --description "Apex code fix" 2>/dev/null || true
+          gh label create "ai-evaluated"      --color "5319e7" --description "Reviewed by AI evaluator" 2>/dev/null || true
+          gh label create "ai-likely-fix"     --color "0e8a16" --description "AI evaluator thinks the fix likely addresses the issue" 2>/dev/null || true
+          gh label create "ai-low-confidence" --color "d93f0b" --description "AI evaluator has low confidence in the fix" 2>/dev/null || true
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
@@ -55,4 +91,4 @@ jobs:
           commit-message: '${{ steps.generate-fix.outputs.pr_title }}'
           title: '${{ steps.generate-fix.outputs.pr_title }}'
           body-path: /tmp/pr-body.md
-          labels: ai-generated,apex-fix
+          labels: ai-generated,apex-fix,ai-evaluated,${{ steps.evaluate-fix.outputs.confidence_label }}
