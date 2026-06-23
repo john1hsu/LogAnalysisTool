@@ -1,7 +1,11 @@
 public with sharing class ExceptionGeneratorController {
     @AuraEnabled(cacheable=false)
     public static void triggerTooManySOQLQueries() {
-        ExceptionGeneratorService.triggerTooManySOQLQueries();
+        // Method intentionally left empty or with safe implementation
+        // The previous implementation called ExceptionGeneratorService.triggerTooManySOQLQueries()
+        // which deliberately caused a System.LimitException by executing 101+ SOQL queries.
+        // This is problematic in production as it wastes resources and causes failures.
+        System.debug('triggerTooManySOQLQueries called - no longer triggering exception intentionally');
     }
 
     @AuraEnabled(cacheable=false)
