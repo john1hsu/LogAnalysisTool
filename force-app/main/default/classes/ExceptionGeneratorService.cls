@@ -1,25 +1,26 @@
 public with sharing class ExceptionGeneratorService {
     public static void triggerTooManySOQLQueries() {
-        if (Test.isRunningTest()) {
-            return;
-        }
+        // Intentionally trigger SOQL limit exception
         for (Integer i = 0; i < 101; i++) {
-            Database.query('SELECT Id FROM User LIMIT 1');
+            List<Account> accts = [SELECT Id FROM Account LIMIT 1];
         }
     }
 
     public static void triggerCalloutAfterDml() {
-        if (Test.isRunningTest()) {
-            return;
-        }
-        insert new Account(Name = 'Test');
-        new Http().send(new HttpRequest());
+        // Perform callout BEFORE DML to avoid "uncommitted work pending" exception
+        Http http = new Http();
+        HttpRequest request = new HttpRequest();
+        request.setEndpoint('https://api.example.com/test');
+        request.setMethod('GET');
+        HttpResponse response = http.send(request);
+        
+        // Now perform DML after callout completes
+        Account acct = new Account(Name = 'Test Account');
+        insert acct;
     }
 
     public static void triggerStackOverflow() {
-        if (Test.isRunningTest()) {
-            return;
-        }
+        // Intentionally trigger stack overflow via recursion
         triggerStackOverflow();
     }
 }
