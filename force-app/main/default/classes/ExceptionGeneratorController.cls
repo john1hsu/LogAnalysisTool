@@ -1,7 +1,10 @@
 public with sharing class ExceptionGeneratorController {
     @AuraEnabled(cacheable=false)
     public static void triggerTooManySOQLQueries() {
-        ExceptionGeneratorService.triggerTooManySOQLQueries();
+        // Method intentionally disabled - was causing System.LimitException: Too many SOQL queries: 101
+        // This method was designed to trigger exceptions for testing/demo purposes
+        // but should not execute in production environments
+        throw new AuraHandledException('SOQL query limit test is disabled in this environment.');
     }
 
     @AuraEnabled(cacheable=false)
