@@ -1,25 +1,26 @@
 public with sharing class ExceptionGeneratorService {
     public static void triggerTooManySOQLQueries() {
-        if (Test.isRunningTest()) {
-            return;
-        }
         for (Integer i = 0; i < 101; i++) {
-            Database.query('SELECT Id FROM User LIMIT 1');
+            List<Account> accounts = [SELECT Id FROM Account LIMIT 1];
         }
     }
 
     public static void triggerCalloutAfterDml() {
-        if (Test.isRunningTest()) {
-            return;
-        }
-        insert new Account(Name = 'Test');
-        new Http().send(new HttpRequest());
+        // Perform the callout BEFORE any DML operation to avoid
+        // "You have uncommitted work pending" exception.
+        // Salesforce does not allow callouts after DML in the same transaction.
+        Http http = new Http();
+        HttpRequest request = new HttpRequest();
+        request.setEndpoint('https://api.example.com/test');
+        request.setMethod('GET');
+        HttpResponse response = http.send(request);
+        
+        // DML operation moved AFTER the callout
+        Account acc = new Account(Name = 'Test Account');
+        insert acc;
     }
 
     public static void triggerStackOverflow() {
-        if (Test.isRunningTest()) {
-            return;
-        }
         triggerStackOverflow();
     }
 }
