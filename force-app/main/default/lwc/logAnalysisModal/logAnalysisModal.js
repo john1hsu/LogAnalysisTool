@@ -1,11 +1,10 @@
 import { LightningElement, api, track } from 'lwc';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import getLogById from '@salesforce/apex/ExceptionGeneratorController.getLogById';
+import getLogForAnalysis from '@salesforce/apex/ExceptionGeneratorController.getLogForAnalysis';
 import dispatchFixWorkflow from '@salesforce/apex/GitHubController.dispatchFixWorkflow';
 import generate from '@salesforce/apex/BedrockController.generate';
 
 const BEDROCK_MODEL = 'Claude Sonnet 4.6';
-const MAX_FULL_LOG_CHARS = 12000;
 
 export default class LogAnalysisModal extends LightningElement {
     /** { operation, formattedDate } — shown in the modal header */
@@ -17,6 +16,7 @@ export default class LogAnalysisModal extends LightningElement {
     @track logClassNames = [];
     @track isDispatching = false;
     @track prLink = null;
+    @track logScopeNotice = null;
 
     _logId = null;
 
@@ -27,54 +27,57 @@ export default class LogAnalysisModal extends LightningElement {
             this._runAnalysis(value);
         }
     }
-    get logId() { return this._logId; }
+    get logId() {
+        return this._logId;
+    }
 
-    get bedrockModel() { return BEDROCK_MODEL; }
-    get hasFinding() { return !!this.findingResult; }
-    get hasAnalysisResult() { return !this.isAnalyzing && !!this.analysisResult; }
-    get findingClassesDisplay() { return this.logClassNames.join(', '); }
-    get modalTitle() { return this.logMeta?.operation || 'Log Analysis'; }
-    get modalDate() { return this.logMeta?.formattedDate || ''; }
+    get bedrockModel() {
+        return BEDROCK_MODEL;
+    }
+    get hasFinding() {
+        return !!this.findingResult;
+    }
+    get hasAnalysisResult() {
+        return !this.isAnalyzing && !!this.analysisResult;
+    }
+    get hasLogScopeNotice() {
+        return !this.isAnalyzing && !!this.logScopeNotice;
+    }
+    get findingClassesDisplay() {
+        return this.logClassNames.join(', ');
+    }
+    get modalTitle() {
+        return this.logMeta?.operation || 'Log Analysis';
+    }
+    get modalDate() {
+        return this.logMeta?.formattedDate || '';
+    }
 
     // ─── Analysis pipeline ───────────────────────────────────────────────────
 
-    extractAllClassNames(logBody) {
-        const seen = new Set();
-        const CLASS_PATTERN = /\|([A-Z][a-zA-Z0-9_]+)\.[a-zA-Z0-9_<]/g;
-        for (const line of logBody.split('\n')) {
-            CLASS_PATTERN.lastIndex = 0;
-            let match;
-            while ((match = CLASS_PATTERN.exec(line)) !== null) {
-                seen.add(match[1]);
-            }
+    /**
+     * Describes which part of the log was actually sent to the model. Apex reads a
+     * head + tail window rather than the first N bytes, because the exception is
+     * written at the end of the log.
+     */
+    buildScopeNotice(result) {
+        if (result.isFiltered) {
+            return 'This log is large, so only its error lines were sent for analysis.';
         }
-        return [...seen];
-    }
-
-    extractErrorLines(logBody) {
-        const ERROR_EVENTS = [
-            'EXCEPTION_THROWN',
-            'FATAL_ERROR',
-            'LIMIT_USAGE_FOR_NS',
-            'SOQL_EXECUTE_BEGIN.*Too many',
-            'System\\.LimitException',
-            'System\\.CalloutException',
-            'System\\.DmlException',
-            'System\\.NullPointerException',
-            'System\\.QueryException',
-            'Caused by',
-            'EXECUTION_FINISHED.*EXCEPTION',
-            'CODE_UNIT_FINISHED.*EXCEPTION'
-        ];
-        const ERROR_PATTERN = new RegExp(ERROR_EVENTS.join('|'));
-        return logBody.split('\n').filter((line) => ERROR_PATTERN.test(line)).join('\n');
+        if (result.isTruncated) {
+            return 'This log is large, so only its beginning and end were sent for analysis.';
+        }
+        return null;
     }
 
     parseBedrockJson(raw) {
         let text = raw.trim();
         if (text.startsWith('```')) {
             const parts = text.split('```');
-            text = parts.length >= 3 ? parts[1].replace(/^json\s*/, '') : parts[parts.length - 1];
+            text =
+                parts.length >= 3
+                    ? parts[1].replace(/^json\s*/, '')
+                    : parts[parts.length - 1];
             text = text.trim();
         }
         return JSON.parse(text);
@@ -86,25 +89,31 @@ export default class LogAnalysisModal extends LightningElement {
         this.analysisResult = null;
         this.logClassNames = [];
         this.prLink = null;
+        this.logScopeNotice = null;
 
-        getLogById({ logId })
+        getLogForAnalysis({ logId })
             .then((result) => {
-                const logBody = result.logBody;
-                this.logClassNames = this.extractAllClassNames(logBody);
-                const isTruncated = logBody.length > MAX_FULL_LOG_CHARS;
-                let logContent;
+                this.logClassNames = result.classNames || [];
+                this.logScopeNotice = this.buildScopeNotice(result);
 
-                if (!isTruncated) {
-                    logContent = 'FULL DEBUG LOG:\n' + logBody;
-                } else {
-                    const errorLines = this.extractErrorLines(logBody);
-                    if (!errorLines) {
-                        this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
-                        this.isAnalyzing = false;
-                        return null;
-                    }
-                    logContent = 'KEY LOG LINES (log was too large to send in full — error lines extracted):\n' + errorLines;
+                if (!result.hasErrorLines) {
+                    this.analysisResult =
+                        'No errors or exceptions detected in this log. The operation completed successfully.';
+                    this.isAnalyzing = false;
+                    return null;
                 }
+
+                let header;
+                if (result.isFiltered) {
+                    header =
+                        'KEY LOG LINES (log was too large to send in full — error lines extracted):\n';
+                } else if (result.isTruncated) {
+                    header =
+                        'PARTIAL DEBUG LOG (beginning and end of a large log):\n';
+                } else {
+                    header = 'FULL DEBUG LOG:\n';
+                }
+                const logContent = header + result.logContent;
 
                 const system =
                     'You are a log data extractor. Extract verbatim text from a Salesforce Apex debug log. ' +
@@ -120,7 +129,9 @@ export default class LogAnalysisModal extends LightningElement {
 
                 return generate({
                     systemPrompt: system,
-                    prompt: logContent + '\n\nExtract the exception, stack trace, and raw facts. Output JSON only.',
+                    prompt:
+                        logContent +
+                        '\n\nExtract the exception, stack trace, and raw facts. Output JSON only.',
                     maxTokens: 1024
                 });
             })
@@ -134,17 +145,22 @@ export default class LogAnalysisModal extends LightningElement {
                     return;
                 }
                 if (!finding.exception) {
-                    this.analysisResult = 'No errors or exceptions detected in this log. The operation completed successfully.';
+                    this.analysisResult =
+                        'No errors or exceptions detected in this log. The operation completed successfully.';
                 } else {
                     this.findingResult = finding;
                 }
             })
             .catch((error) => {
-                this.dispatchEvent(new ShowToastEvent({
-                    title: 'Analysis Failed',
-                    message: error.body ? error.body.message : error.message,
-                    variant: 'error'
-                }));
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Analysis Failed',
+                        message: error.body
+                            ? error.body.message
+                            : error.message,
+                        variant: 'error'
+                    })
+                );
                 this.handleClose();
             })
             .finally(() => {
@@ -156,6 +172,21 @@ export default class LogAnalysisModal extends LightningElement {
 
     handleCreateFixPr() {
         if (!this.findingResult) return;
+
+        // The workflow fails outright if it receives no resolvable class, so stop here
+        // and say why rather than dispatching a run that is guaranteed to fail.
+        if (!this.logClassNames.length) {
+            this.dispatchEvent(
+                new ShowToastEvent({
+                    title: 'No Apex Class Identified',
+                    message:
+                        'This log does not reference any Apex class in this project, so there is nothing to fix automatically.',
+                    variant: 'warning'
+                })
+            );
+            return;
+        }
+
         this.isDispatching = true;
         this.prLink = null;
 
@@ -164,23 +195,35 @@ export default class LogAnalysisModal extends LightningElement {
             f.exception ? `Exception: ${f.exception}` : null,
             f.stack_trace ? `Stack trace:\n${f.stack_trace}` : null,
             f.observations ? `Other observations:\n${f.observations}` : null
-        ].filter(Boolean).join('\n\n');
+        ]
+            .filter(Boolean)
+            .join('\n\n');
 
-        dispatchFixWorkflow({ classNames: JSON.stringify(this.logClassNames), errorFinding: observationsReport })
+        dispatchFixWorkflow({
+            classNames: JSON.stringify(this.logClassNames),
+            errorFinding: observationsReport
+        })
             .then((actionsUrl) => {
                 this.prLink = actionsUrl;
-                this.dispatchEvent(new ShowToastEvent({
-                    title: 'Fix Requested',
-                    message: 'GitHub Actions workflow triggered. A PR will be opened shortly.',
-                    variant: 'success'
-                }));
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Fix Requested',
+                        message:
+                            'GitHub Actions workflow triggered. A PR will be opened shortly.',
+                        variant: 'success'
+                    })
+                );
             })
             .catch((error) => {
-                this.dispatchEvent(new ShowToastEvent({
-                    title: 'Dispatch Failed',
-                    message: error.body ? error.body.message : error.message,
-                    variant: 'error'
-                }));
+                this.dispatchEvent(
+                    new ShowToastEvent({
+                        title: 'Dispatch Failed',
+                        message: error.body
+                            ? error.body.message
+                            : error.message,
+                        variant: 'error'
+                    })
+                );
             })
             .finally(() => {
                 this.isDispatching = false;
